@@ -25,6 +25,7 @@ local UnitLevel = UnitLevel;
 local UnitXP = UnitXP;
 local UnitXPMax = UnitXPMax;
 local GetCursorPosition = GetCursorPosition;
+local InCombatLockdown = InCombatLockdown;
 local cos = math.cos;
 local floor = math.floor;
 local max = math.max;
@@ -351,46 +352,79 @@ end);
 -- Defined below.
 local HideTooltip;
 
--- Ours replaces the other experience bars: only one shows. They are made invisible and click-through rather than
--- hidden, because their own code shows them again on every XP or level change. The old alpha and mouse state is
--- kept and put back, since DragonUI makes the game's bar invisible itself.
--- {global frame name, name of the child that takes the mouse (nil: the frame itself)}
+-- Ours replaces the other experience bars: only one shows. They are hidden, so nothing is left to hover whatever
+-- DragonUI does with alpha and mouse. Their own code shows them again (XP changes, zoning, settings), which a hook
+-- on Show undoes at once. DragonUI creates its bar late, so new frames are looked for every frame while ours shows.
 local REPLACED_BARS = {
-    {"MainMenuExpBar"},                 -- the game's
-    {"DragonUI_XPBar", "Bar"},          -- DragonUI's
+    "MainMenuExpBar",       -- the game's
+    "DragonUI_XPBar",       -- DragonUI's
+    "ExhaustionTick",       -- the rested mark, which is not always a child of the bar it sits on
 };
-local savedBars = {};
+local replacing = false;
+local wantsShown = {};      -- frame -> whether its owner wants it shown, so whether to show it again
+local hooked = {};
+local hidingOther = false;  -- tells our own Hide from the owner's
 
-local function SetOtherBarsShown(shown)
-    for _, info in ipairs(REPLACED_BARS) do
-        local name = info[1];
-        local other = _G[name];
+local function HideOther(other)
+    -- A protected frame cannot be hidden in combat: the next check tries again.
+    if other:IsShown() and not (InCombatLockdown() and other:IsProtected()) then
+        hidingOther = true;
+        other:Hide();
+        hidingOther = false;
+    end
+end
+
+local function OnOtherShow(other)
+    if replacing then
+        wantsShown[other] = true;
+        HideOther(other);
+    end
+end
+
+local function OnOtherHide(other)
+    if replacing and not hidingOther then
+        wantsShown[other] = false;      -- e.g. DragonUI at the level cap
+    end
+end
+
+local function HideOtherBars()
+    replacing = true;
+    for i = 1, #REPLACED_BARS do
+        local other = _G[REPLACED_BARS[i]];
         if other then
-            local mouseFrame = info[2] and other[info[2]] or other;
-            local saved = savedBars[name];
-            if shown then
-                if saved then
-                    other:SetAlpha(saved.alpha);
-                    mouseFrame:EnableMouse(saved.mouse);
-                    savedBars[name] = nil;
-                end
-            elseif not saved then
-                savedBars[name] = {alpha = other:GetAlpha(), mouse = mouseFrame:IsMouseEnabled()};
-                other:SetAlpha(0);
-                mouseFrame:EnableMouse(false);
+            if not hooked[other] then
+                hooked[other] = true;
+                hooksecurefunc(other, "Show", OnOtherShow);
+                hooksecurefunc(other, "Hide", OnOtherHide);
             end
+            if wantsShown[other] == nil then
+                wantsShown[other] = other:IsShown() and true or false;
+            end
+            HideOther(other);
         end
     end
 end
 
-frame:SetScript("OnShow", function()
-    SetOtherBarsShown(false);
-end);
+local function RestoreOtherBars()
+    replacing = false;
+    for other, shown in pairs(wantsShown) do
+        if shown and not (InCombatLockdown() and other:IsProtected()) then
+            other:Show();
+        end
+        wantsShown[other] = nil;
+    end
+end
+
+-- A child of ours, so it runs only while the bar shows.
+local enforcer = CreateFrame("Frame", nil, frame);
+enforcer:SetScript("OnUpdate", HideOtherBars);
+
+frame:SetScript("OnShow", HideOtherBars);
 
 frame:SetScript("OnHide", function()
     StopAnimation();
     HideTooltip();
-    SetOtherBarsShown(true);
+    RestoreOtherBars();
 end);
 
 
@@ -511,7 +545,6 @@ function ExperienceBar:Refresh()
             frame:Show();
             UpdateNotches();
         end
-        SetOtherBarsShown(false);       -- also catches a bar that was created after ours showed
         if fadeTarget ~= 1 then
             fadeTarget = 1;
             -- Fades in as fast as the parchment opens.
