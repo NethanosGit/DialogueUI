@@ -275,16 +275,17 @@ local DIRECTION_ICONS = {
     ["profession trainer"] = ICON_PATH .. "Mine.blp",
 
     -- Class trainer menu (one option per class). The retail-only classes (Demon Hunter, Monk, Evoker) are not used.
-    ["death knight"] = ICON_PATH .. "CHDeathknight.blp",
-    ["druid"] = ICON_PATH .. "CHDruid.blp",
-    ["hunter"] = ICON_PATH .. "CHHunter.blp",
-    ["mage"] = ICON_PATH .. "CHMage.blp",
-    ["paladin"] = ICON_PATH .. "CHPaladin.blp",
-    ["priest"] = ICON_PATH .. "CHPriest.blp",
-    ["rogue"] = ICON_PATH .. "CHRogue.blp",
-    ["shaman"] = ICON_PATH .. "CHShaman.blp",
-    ["warlock"] = ICON_PATH .. "CHWarlock.blp",
-    ["warrior"] = ICON_PATH .. "CHWarrior.blp",
+    -- Icons as in QuestMap: one 64x64 file per class, already cut from the JiberishIcons sheet (no tex coords).
+    ["death knight"] = ICON_PATH .. "Classes\\deathknight.tga",
+    ["druid"] = ICON_PATH .. "Classes\\druid.tga",
+    ["hunter"] = ICON_PATH .. "Classes\\hunter.tga",
+    ["mage"] = ICON_PATH .. "Classes\\mage.tga",
+    ["paladin"] = ICON_PATH .. "Classes\\paladin.tga",
+    ["priest"] = ICON_PATH .. "Classes\\priest.tga",
+    ["rogue"] = ICON_PATH .. "Classes\\rogue.tga",
+    ["shaman"] = ICON_PATH .. "Classes\\shaman.tga",
+    ["warlock"] = ICON_PATH .. "Classes\\warlock.tga",
+    ["warrior"] = ICON_PATH .. "Classes\\warrior.tga",
 
     -- Profession trainer menu (one option per profession). First Aid uses the client's own spell icon
     -- (not in wow-docs: check in game).

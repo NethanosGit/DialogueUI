@@ -127,4 +127,5 @@ Play on a quest or gossip page needs Spoken Quests, and Play on a book needs Spo
 
 - Built for client **3.3.5a** (Interface 30300) only.
 - This is a direct port of [Dialogue UI (YUI-Dialogue)](https://github.com/Peterodox/YUI-Dialogue) by Peterodox. All credit for the design and the original addon goes to them, and many thanks for making it. Some retail features (such as Auto Complete Quest and the Gossip options group) are not included because they do not apply to 3.3.5a.
+- The class icons in the class trainer menu come from JiberishIcons.
 - Pawn and Journal: Gear Guide are optional. The upgrade arrow and the Valuable Reward Popup need at least one of them.
