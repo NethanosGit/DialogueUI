@@ -14,11 +14,9 @@ local _, addon = ...;
 -- Not ported: nothing is anchored to the bar (retail anchors its chat frame to it).
 
 local L = addon.L;
-local API = addon.API;
 local FontUtil = addon.FontUtil;
 local NineSlice = addon.NineSlice;
 local CallbackRegistry = addon.CallbackRegistry;
-local Clamp = API.Clamp;
 
 local CreateFrame = CreateFrame;
 local UnitLevel = UnitLevel;
@@ -159,12 +157,10 @@ local tooltip;      -- created on first hover
 ---------------------------------------------------------------------------
 
 local bar = {
-    minVal = 0,
-    maxVal = 100,
-    range = 100,
-    value = 0,
+    progress = 0,       -- drawn fill, 0 to 1
     width = 0,
-    level = nil,
+    xp = nil,           -- experience the bar shows or is animating to
+    maxXP = nil,
 };
 
 local function UpdateNotches()
@@ -198,23 +194,6 @@ local function SetBarWidthByPercentage(a)
     bar.progress = a;
 end
 
-local function CalculateValueRatio(value)
-    return (value - bar.minVal) / bar.range
-end
-
-local function SetValue(value)
-    value = Clamp(value, bar.minVal, bar.maxVal);
-    bar.value = value;
-    SetBarWidthByPercentage(CalculateValueRatio(value));
-end
-
-local function SetMinMaxValue(minVal, maxVal)
-    bar.minVal = minVal;
-    bar.maxVal = maxVal;
-    bar.range = (maxVal > minVal) and (maxVal - minVal) or 1;
-    SetValue(bar.value);
-end
-
 local function StopAnimation()
     bar.animating = false;
     frame:SetScript("OnUpdate", nil);
@@ -222,49 +201,20 @@ local function StopAnimation()
     valueBlock:SetScript("OnUpdate", nil);
 end
 
--- Range of the level the player is in now.
-local function GetRange()
-    local maxXP = UnitXPMax("player");
-    bar.level = UnitLevel("player");
-    return 0, (maxXP and maxXP > 0) and maxXP or 1
-end
-
-local AnimFill_OnUpdate;
-
-local function AnimateBetweenValues(fromValue, toValue)
-    if toValue < fromValue then
-        toValue = bar.maxVal;
-    end
-    bar.fromRatio = CalculateValueRatio(fromValue);
-    bar.toRatio = CalculateValueRatio(toValue);
-    bar.t = 0;
-    bar.animating = true;
-    frame:SetScript("OnUpdate", AnimFill_OnUpdate);
-end
-
--- The animation went past the end of the bar: the new level starts empty and fills to what is left over.
-local function OnOverflow()
-    local newValue = bar.value - bar.maxVal;
-    local minVal, maxVal = GetRange();
-    SetMinMaxValue(minVal, maxVal);
-    SetValue(newValue);
-    AnimateBetweenValues(0, newValue);
-end
-
-AnimFill_OnUpdate = function(_, elapsed)
+-- toRatio is above 1 when the fill has to pass the end of the bar (level up) and continue from zero.
+local function AnimFill_OnUpdate(_, elapsed)
     bar.t = bar.t + elapsed;
     local ratio = inOutSine(bar.t, bar.fromRatio, bar.toRatio, FILL_DURATION);
 
     if bar.t >= FILL_DURATION then
-        bar.t = 0;
         bar.animating = false;
         frame:SetScript("OnUpdate", nil);
         ratio = bar.toRatio;
     end
 
-    if ratio > 1 then
+    if bar.wraps and ratio >= 1 then
         ratio = ratio - 1;
-        OnOverflow();       -- starts the next animation
+        bar.crossed = true;
     end
 
     SetBarWidthByPercentage(ratio);
@@ -288,14 +238,13 @@ local function CrossFade_OnUpdate(self, elapsed)
     self:SetAlpha(self.alpha);
 end
 
-local function AddValue(deltaValue)
-    local blockWidth = bar.width * deltaValue / bar.range;
-
+-- The "+N XP" block, from startRatio over the length of the gain.
+local function ShowGain(gain, startRatio, blockWidth)
     if blockWidth > BLOCK_MIN_WIDTH then
         valueBlock:SetWidth(blockWidth);
         valueBlock:ClearAllPoints();
-        valueBlock:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", CalculateValueRatio(bar.value) * bar.width, BLOCK_OFFSET_Y);
-        valueBlock.Text:SetText(L["Format Gained XP"]:format(deltaValue));
+        valueBlock:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", startRatio * bar.width, BLOCK_OFFSET_Y);
+        valueBlock.Text:SetText(L["Format Gained XP"]:format(gain));
         valueBlock.t = 0;
         valueBlock.alpha = 0;
         valueBlock:SetAlpha(0);
@@ -305,47 +254,58 @@ local function AddValue(deltaValue)
         valueBlock:Hide();
         valueBlock:SetScript("OnUpdate", nil);
     end
-
-    local currentValue = bar.value;
-    local newValue = currentValue + deltaValue;
-    bar.value = newValue;
-    AnimateBetweenValues(currentValue, newValue);
 end
 
--- animating false: jump to the current experience. true: animate from the shown value to it.
-local function Update(animating, newLevel)
-    local level, currentXP, maxXP = UnitLevel("player"), UnitXP("player"), UnitXPMax("player");
-    if newLevel and type(newLevel) == "number" then
-        level = newLevel;
+-- Jump to the current experience.
+local function Snap()
+    local currentXP, maxXP = UnitXP("player"), UnitXPMax("player");
+    StopAnimation();
+    if currentXP and maxXP and maxXP > 0 then
+        bar.xp, bar.maxXP = currentXP, maxXP;
+        SetBarWidthByPercentage(currentXP / maxXP);
+    else
+        bar.xp, bar.maxXP = nil, nil;
+        SetBarWidthByPercentage(0);
     end
-    if not (currentXP and maxXP) then
+end
+
+-- Animate to the current experience if it differs from the shown one. It is compared with the game's values rather
+-- than added up from events: at a level up UnitXP and UnitXPMax may still be the old ones when the events fire.
+local function Sync()
+    local currentXP, maxXP = UnitXP("player"), UnitXPMax("player");
+    if not (currentXP and maxXP and maxXP > 0) then
+        return
+    end
+    local oldXP, oldMax = bar.xp, bar.maxXP;
+    if not oldXP then
+        Snap();
+        return
+    end
+    if currentXP == oldXP and maxXP == oldMax then
         return
     end
 
-    if animating then
-        local deltaValue;
-        if bar.level and level > bar.level then
-            deltaValue = currentXP + bar.maxVal - bar.value;
-        else
-            deltaValue = currentXP - bar.value;
-        end
-        -- Nothing to show for no gain. A drop means the level up has not reached us yet: its event follows.
-        if deltaValue > 0 then
-            AddValue(deltaValue);
-        end
-    else
-        bar.level = level;
-        StopAnimation();
-        SetMinMaxValue(0, maxXP > 0 and maxXP or 1);
-        SetValue(currentXP);
+    -- Experience only drops, and its maximum only changes, with a new level.
+    local levelUp = maxXP ~= oldMax or currentXP < oldXP;
+    local gain = levelUp and (oldMax - oldXP + currentXP) or (currentXP - oldXP);
+    if gain > 0 then
+        ShowGain(gain, oldXP / oldMax, bar.width * gain / oldMax);
     end
+
+    -- A level up that the running animation has not reached the end of the bar for is still to be played.
+    bar.wraps = levelUp or (bar.animating and bar.wraps and not bar.crossed);
+    bar.crossed = false;
+    bar.xp, bar.maxXP = currentXP, maxXP;
+    bar.fromRatio = bar.progress;
+    bar.toRatio = currentXP / maxXP + (bar.wraps and 1 or 0);
+    bar.t = 0;
+    bar.animating = true;
+    frame:SetScript("OnUpdate", AnimFill_OnUpdate);
 end
 
 frame:SetScript("OnSizeChanged", function(_, width)
     bar.width = width;
-    if bar.value then
-        SetBarWidthByPercentage(bar.progress or CalculateValueRatio(bar.value));
-    end
+    SetBarWidthByPercentage(bar.progress);
     UpdateNotches();
 end);
 
@@ -415,9 +375,16 @@ local function RestoreOtherBars()
     end
 end
 
+-- Defined below.
+local CheckCap;
+
 -- A child of ours, so it runs only while the bar shows.
-local enforcer = CreateFrame("Frame", nil, frame);
-enforcer:SetScript("OnUpdate", HideOtherBars);
+local watcher = CreateFrame("Frame", nil, frame);
+watcher:SetScript("OnUpdate", function()
+    HideOtherBars();
+    Sync();
+    CheckCap();
+end);
 
 frame:SetScript("OnShow", HideOtherBars);
 
@@ -540,7 +507,7 @@ function ExperienceBar:Refresh()
             if width and width > 0 then
                 bar.width = width;      -- OnSizeChanged may not have run yet
             end
-            Update(false);
+            Snap();
             frame:SetAlpha(0);
             frame:Show();
             UpdateNotches();
@@ -563,20 +530,21 @@ function ExperienceBar:IsShown()
     return frame:IsShown()
 end
 
+-- The fill follows the experience by itself (Sync). The events are for showing and hiding: the level cap, and a bar
+-- that could not show because the experience was not known yet.
+controller:RegisterEvent("PLAYER_ENTERING_WORLD");
 controller:RegisterEvent("PLAYER_XP_UPDATE");
 controller:RegisterEvent("PLAYER_LEVEL_UP");
-controller:SetScript("OnEvent", function(_, event, arg1)
-    if not (ready and frame:IsShown() and fadeTarget == 1) then
-        return      -- the values are read again when the bar shows
-    end
-    if event == "PLAYER_XP_UPDATE" then
-        if arg1 == nil or arg1 == "player" then
-            Update(true);
-        end
-    elseif event == "PLAYER_LEVEL_UP" then
-        Update(true, arg1);
-    end
+controller:SetScript("OnEvent", function()
+    ExperienceBar:Refresh();
 end);
+
+-- UnitLevel may still be the old one when PLAYER_LEVEL_UP fires, so the cap is also checked while the bar shows.
+CheckCap = function()
+    if fadeTarget == 1 and IsCapped() then
+        ExperienceBar:Refresh();
+    end
+end
 
 CallbackRegistry:Register("PLAYER_ENTERING_WORLD", function()
     ready = true;
