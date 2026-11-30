@@ -404,6 +404,10 @@ local function Render(tip, entry)
     elseif entry.kind == "arena" then
         tip:SetTitle(L["Arena Points"]);
         tip:AddLine(L["Format Reward Arena"]:format(entry.amount));
+    elseif entry.kind == "reputation" then
+        tip:SetTitle(L["Reputation"]);
+        local key = entry.amount < 0 and "Format Reward Reputation Loss" or "Format Reward Reputation";
+        tip:AddLine(L[key]:format(math.abs(entry.amount), entry.name));
     elseif entry.kind == "xp" then
         tip:SetTitle(L["Experience"]);
         local max = UnitXPMax("player");

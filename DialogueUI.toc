@@ -1,5 +1,5 @@
 ## Interface: 30300
-## Version: 1.7.6
+## Version: 1.8.0
 ## Title: Dialogue UI
 ## Notes: Quest Dialogue UI (WotLK 3.3.5a port)
 ## Author: Navardraz

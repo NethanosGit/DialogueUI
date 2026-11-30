@@ -240,6 +240,7 @@ L["Honor Points"] = "Честь";
 L["Arena Points"] = "Очки арены";
 L["Talent Points"] = "Очки талантов";
 L["Experience"] = "Опыт";
+L["Reputation"] = "Репутация";
 L["Title"] = "Звание";
 L["Format Talent Point Row"] = "+%d очко талантов";
 L["Format Talent Points Row"] = "+%d очков талантов";
@@ -262,6 +263,8 @@ L["Format Reward Talent Point"] = "Вы получите очков талант
 L["Format Reward Talent Points"] = "Вы получите очков талантов: %d.";
 L["Format Reward Arena"] = "Вы получите очков арены: %d.";
 L["Format Reward Experience"] = "Вы получите опыта: %d%s.";
+L["Format Reward Reputation"] = "Вы получите репутации: %d (%s).";
+L["Format Reward Reputation Loss"] = "Вы потеряете репутации: %d (%s).";
 L["Format Of Your Level"] = " (%d%% вашего уровня)";
 
 -- Quest Item Display

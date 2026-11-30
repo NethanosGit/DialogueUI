@@ -1,6 +1,6 @@
 local _, addon = ...;
 
--- Small reward row (money, XP, honor, talent and arena points, required money).
+-- Small reward row (money, XP, reputation, honor, talent and arena points, required money).
 -- Port of retail's DUIDialogSmallItemButtonMixin (UITemplates.lua 1981-2131, DialogueUI.xml 289-326).
 local L = addon.L;
 local FontUtil = addon.FontUtil;
@@ -16,6 +16,7 @@ local GetCoinText = GetCoinText;
 local floor = math.floor;
 local ceil = math.ceil;
 local max = math.max;
+local abs = math.abs;
 
 -- Sizes are for frame size multiplier 1 and are scaled when applied.
 local ROW_HEIGHT = 15;
@@ -29,6 +30,7 @@ local TEXT_COLOR = {"DarkBrown", "DarkModeGrey90"};     -- DUIFont_Item
 local ICON_HONOR = "Interface\\AddOns\\DialogueUI\\Textures\\Icons\\Honor-Small.blp";
 local ICON_ARENA = "Interface\\AddOns\\DialogueUI\\Textures\\Icons\\Conquest-Small.blp";
 local ICON_TALENTS = "Interface\\Icons\\INV_Misc_Book_11";
+local ICON_REPUTATION = "Interface\\AddOns\\DialogueUI\\Textures\\Icons\\Reputation.blp";     -- as the loot window
 
 local RewardSmallButton = {};
 RewardSmallButton.__index = RewardSmallButton;
@@ -70,6 +72,10 @@ function RewardSmallButton:SetEntry(entry)
         if maxXP and maxXP > 0 then
             text = text .. " (" .. floor(entry.amount / maxXP * 100 + 0.5) .. "%)";
         end
+    elseif kind == "reputation" then
+        -- A few quests take reputation away. Thousands takes no sign.
+        icon = ICON_REPUTATION;
+        text = (entry.amount < 0 and "-" or "") .. MoneyUtil.Thousands(abs(entry.amount)) .. " " .. entry.name;
     elseif kind == "honor" then
         icon = ICON_HONOR;
         text = MoneyUtil.Thousands(entry.amount) .. " " .. L["Honor Points"];
@@ -132,7 +138,7 @@ local function CreateRewardSmallButton(parent, host)
     self.text = text;
     self:ApplySize();
 
-    -- Tooltips for these rows: XP, honor, talents and arena only (money has none, as retail).
+    -- Tooltips for these rows: XP, reputation, honor, talents and arena only (money has none, as retail).
     frame:SetScript("OnEnter", function()
         host:OnButtonEnter(self);
     end);

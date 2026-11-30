@@ -240,6 +240,7 @@ L["Honor Points"] = "명예";
 L["Arena Points"] = "투기장 점수";
 L["Talent Points"] = "특성 포인트";
 L["Experience"] = "경험치";
+L["Reputation"] = "평판";
 L["Title"] = "칭호";
 L["Format Talent Point Row"] = "+%d 특성 포인트";
 L["Format Talent Points Row"] = "+%d 특성 포인트";
@@ -262,6 +263,8 @@ L["Format Reward Talent Point"] = "특성 포인트 %d점을 받습니다.";
 L["Format Reward Talent Points"] = "특성 포인트 %d점을 받습니다.";
 L["Format Reward Arena"] = "투기장 점수 %d점을 받습니다.";
 L["Format Reward Experience"] = "경험치 %d을(를) 얻습니다%s.";
+L["Format Reward Reputation"] = "평판이 %d만큼 오릅니다: %s";
+L["Format Reward Reputation Loss"] = "평판이 %d만큼 내려갑니다: %s";
 L["Format Of Your Level"] = " (현재 레벨의 %d%%)";
 
 -- Quest Item Display

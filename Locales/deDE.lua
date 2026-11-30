@@ -240,6 +240,7 @@ L["Honor Points"] = "Ehrenpunkte";
 L["Arena Points"] = "Arenapunkte";
 L["Talent Points"] = "Talentpunkte";
 L["Experience"] = "Erfahrung";
+L["Reputation"] = "Ruf";
 L["Title"] = "Titel";
 L["Format Talent Point Row"] = "+%d Talentpunkt";
 L["Format Talent Points Row"] = "+%d Talentpunkte";
@@ -262,6 +263,8 @@ L["Format Reward Talent Point"] = "Du erhältst %d Talentpunkt.";
 L["Format Reward Talent Points"] = "Du erhältst %d Talentpunkte.";
 L["Format Reward Arena"] = "Du erhältst %d Arenapunkte.";
 L["Format Reward Experience"] = "Du erhältst %d Erfahrung%s.";
+L["Format Reward Reputation"] = "Du erhältst %d Ruf bei %s.";
+L["Format Reward Reputation Loss"] = "Du verlierst %d Ruf bei %s.";
 L["Format Of Your Level"] = " (%d%% deiner Stufe)";
 
 -- Quest Item Display

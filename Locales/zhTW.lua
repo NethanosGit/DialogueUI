@@ -240,6 +240,7 @@ L["Honor Points"] = "榮譽";
 L["Arena Points"] = "競技場點數";
 L["Talent Points"] = "天賦點數";
 L["Experience"] = "經驗值";
+L["Reputation"] = "聲望";
 L["Title"] = "頭銜";
 L["Format Talent Point Row"] = "+%d 點天賦點數";
 L["Format Talent Points Row"] = "+%d 點天賦點數";
@@ -262,6 +263,8 @@ L["Format Reward Talent Point"] = "你將獲得 %d 點天賦點數。";
 L["Format Reward Talent Points"] = "你將獲得 %d 點天賦點數。";
 L["Format Reward Arena"] = "你將獲得 %d 點競技場點數。";
 L["Format Reward Experience"] = "你將獲得 %d 點經驗值%s。";
+L["Format Reward Reputation"] = "你將獲得 %d 點聲望（%s）。";
+L["Format Reward Reputation Loss"] = "你將失去 %d 點聲望（%s）。";
 L["Format Of Your Level"] = "（你目前等級的 %d%%）";
 
 -- Quest Item Display

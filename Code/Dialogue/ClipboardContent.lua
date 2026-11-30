@@ -79,6 +79,8 @@ local function RewardLine(entry)
         return ItemLine(entry)
     elseif kind == "xp" then
         return AmountLine(L["Experience"], entry.amount)
+    elseif kind == "reputation" then
+        return AmountLine(L["Reputation"], entry.amount .. " " .. entry.name)
     elseif kind == "money" then
         return AmountLine(L["Money"], GetCoinText(entry.amount))
     elseif kind == "honor" then

@@ -14,6 +14,8 @@ local GetProgressText = GetProgressText;
 local GetRewardText = GetRewardText;
 local GetGreetingText = GetGreetingText;
 local GetGossipText = GetGossipText;
+local floor = math.floor;
+local abs = math.abs;
 
 local GetNumQuestRewards = GetNumQuestRewards;
 local GetNumQuestChoices = GetNumQuestChoices;
@@ -29,9 +31,19 @@ local GetRewardSpell = GetRewardSpell;
 local GetQuestMoneyToGet = GetQuestMoneyToGet;
 local IsQuestCompletable = IsQuestCompletable;
 local GetSuggestedGroupNum = GetSuggestedGroupNum;
+local GetNumQuestLogEntries = GetNumQuestLogEntries;
+local GetQuestLogTitle = GetQuestLogTitle;
+local GetQuestLogSelection = GetQuestLogSelection;
+local SelectQuestLogEntry = SelectQuestLogEntry;
+-- Not in wow-docs. Checked in the game client; guarded in case a client lacks them.
+local ProcessQuestLogRewardFactions = ProcessQuestLogRewardFactions;
+local GetNumQuestLogRewardFactions = GetNumQuestLogRewardFactions;
+local GetQuestLogRewardFactionInfo = GetQuestLogRewardFactionInfo;
+local GetFactionInfoByID = GetFactionInfoByID;
 
 -- Order numbers and "small row" flags from retail's QuestRewards.lua BuildRewardList.
 local ORDER_XP = 1;
+local ORDER_REPUTATION = 1.5;       -- right of the experience (not in retail's list)
 local ORDER_MONEY = 2;
 local ORDER_SPELL = 100;
 local ORDER_TITLE = 200;
@@ -58,6 +70,54 @@ local function ReadItem(itemType, index)
     }
 end
 
+-- Quest log index, tag, group size and daily flag for a quest title. Quests under a collapsed zone header are not
+-- listed by the game.
+local function FindLogEntry(title)
+    if not title or title == "" then return end
+    for i = 1, GetNumQuestLogEntries() do
+        local name, _, tag, suggestedGroup, isHeader, _, _, isDaily = GetQuestLogTitle(i);
+        if name == title and not isHeader then
+            return i, tag, suggestedGroup, isDaily
+        end
+    end
+end
+
+-- The quest's largest reputation reward as faction name and amount, or nil. The smaller shares for other factions
+-- are left out. The client only gives rewards for quest log entries, so a quest not accepted yet has none.
+local function ReadReputation(title)
+    if not (GetNumQuestLogRewardFactions and GetQuestLogRewardFactionInfo and GetFactionInfoByID) then
+        return
+    end
+    local index = FindLogEntry(title);
+    if not index then
+        return
+    end
+
+    -- The player's selection in the quest log is put back afterwards.
+    local selected = GetQuestLogSelection();
+    SelectQuestLogEntry(index);
+    if ProcessQuestLogRewardFactions then
+        ProcessQuestLogRewardFactions();
+    end
+    local bestName, bestValue;
+    for i = 1, GetNumQuestLogRewardFactions() or 0 do
+        local factionID, value = GetQuestLogRewardFactionInfo(i);
+        local name, _, _, _, _, _, _, _, isHeader, _, hasRep = GetFactionInfoByID(factionID);
+        -- The value is in hundredths. Group headers without a reputation of their own (Alliance) are listed too.
+        -- A gain is larger than any loss.
+        if name and value and abs(value) >= 100 and (not isHeader or hasRep)
+            and (not bestValue or value > bestValue) then
+            bestName, bestValue = name, value;
+        end
+    end
+    SelectQuestLogEntry(selected);
+
+    if bestName then
+        local amount = floor(abs(bestValue) / 100);     -- fractions are dropped
+        return bestName, bestValue < 0 and -amount or amount
+    end
+end
+
 local function SortRewards(a, b)
     if a.small ~= b.small then
         return a.small and true or false     -- small rows first
@@ -74,6 +134,12 @@ local function ReadRewards(page, canChoose)
     local xp = GetRewardXP and GetRewardXP() or 0;
     if xp and xp > 0 then
         list[#list + 1] = {kind = "xp", amount = xp, small = true, order = ORDER_XP};
+    end
+
+    local faction, reputation = ReadReputation(page.title);
+    if faction then
+        list[#list + 1] = {kind = "reputation", name = faction, amount = reputation, small = true,
+            order = ORDER_REPUTATION};
     end
 
     local money = GetRewardMoney() or 0;
@@ -170,21 +236,11 @@ local QUEST_TAG_LABEL = {
     PVP = L["Quest Type PvP"],
 };
 
-local function FindLogEntry(title)
-    if not title or title == "" then return end
-    for i = 1, GetNumQuestLogEntries() do
-        local name, _, tag, suggestedGroup, isHeader, _, _, isDaily = GetQuestLogTitle(i);
-        if name == title and not isHeader then
-            return tag, suggestedGroup, isDaily
-        end
-    end
-end
-
 -- stateIcon: icon of the "Quest" pill for the page. The accept page uses "!" (available); a quest being handed in
 -- uses "?" (incomplete while in progress, complete when it can be turned in).
 local function ReadTags(page, stateIcon)
     local tags = {};
-    local logTag, logGroup, logDaily = FindLogEntry(page.title);
+    local _, logTag, logGroup, logDaily = FindLogEntry(page.title);
 
     if QuestIsWeekly and QuestIsWeekly() then
         tags[#tags + 1] = {kind = "type", text = L["Quest Frequency Weekly"], icon = ICON_WEEKLY};

@@ -243,6 +243,7 @@ L["Honor Points"] = "Points d'honneur";
 L["Arena Points"] = "Points d'arène";
 L["Talent Points"] = "Points de talent";
 L["Experience"] = "Expérience";
+L["Reputation"] = "Réputation";
 L["Title"] = "Titre";
 L["Format Talent Point Row"] = "+%d point de talent";
 L["Format Talent Points Row"] = "+%d points de talent";
@@ -265,6 +266,8 @@ L["Format Reward Talent Point"] = "Vous recevrez %d point de talent.";
 L["Format Reward Talent Points"] = "Vous recevrez %d points de talent.";
 L["Format Reward Arena"] = "Vous recevrez %d points d'arène.";
 L["Format Reward Experience"] = "Vous gagnerez %d points d'expérience%s.";
+L["Format Reward Reputation"] = "Vous gagnerez %d points de réputation (%s).";
+L["Format Reward Reputation Loss"] = "Vous perdrez %d points de réputation (%s).";
 L["Format Of Your Level"] = " (%d%% de votre niveau)";
 
 -- Affichage des objets de quête

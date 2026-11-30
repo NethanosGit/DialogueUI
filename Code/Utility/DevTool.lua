@@ -1,6 +1,6 @@
 local _, addon = ...;
 
--- Developer tools. /duitest shows a quest page with every reward type at once (choices, items, money, XP, spell,
+-- Developer tools. /duitest shows a quest page with every reward type at once (choices, items, money, XP, reputation, spell,
 -- title, honor, talents, arena points, costs, requirements, suggested players) and a long text, so layout and
 -- scrolling can be checked without a quest. Close it with Esc, Cancel or right click.
 
@@ -76,6 +76,7 @@ local function BuildTestPage()
     };
     local rewards = {
         {kind = "xp", amount = 12450, small = true, order = 1},
+        {kind = "reputation", name = "Argent Crusade", amount = 250, small = true, order = 1.5},
         {kind = "money", amount = 123456, small = true, order = 2},
         {kind = "honor", amount = 350, small = true, order = 510},
         {kind = "talents", amount = 1, small = true, order = 520},
