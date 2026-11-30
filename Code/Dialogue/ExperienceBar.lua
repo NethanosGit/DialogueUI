@@ -19,6 +19,7 @@ local NineSlice = addon.NineSlice;
 local CallbackRegistry = addon.CallbackRegistry;
 
 local CreateFrame = CreateFrame;
+local UIParent = UIParent;
 local UnitLevel = UnitLevel;
 local UnitXP = UnitXP;
 local UnitXPMax = UnitXPMax;
@@ -89,8 +90,12 @@ end
 -- Frames
 ---------------------------------------------------------------------------
 
--- On UIRoot, so the bar stays when Hide UI hides UIParent.
-local frame = CreateFrame("Frame", nil, addon.UIRoot);
+-- Under UIRoot, so the bar stays when Hide UI hides UIParent. The holder takes it away when UIParent is hidden by
+-- anything else (Alt+Z), apart from the bar's own shown state and fade.
+local holder = CreateFrame("Frame", nil, addon.UIRoot);
+holder:SetAllPoints(addon.UIRoot);
+
+local frame = CreateFrame("Frame", nil, holder);
 frame:SetFrameStrata("BACKGROUND");     -- set before the children exist, they copy it
 frame:SetHeight(BAR_HEIGHT);
 frame:SetPoint("BOTTOMLEFT", addon.UIRoot, "BOTTOMLEFT", 0, BAR_OFFSET_Y);
@@ -386,7 +391,10 @@ watcher:SetScript("OnUpdate", function()
     CheckCap();
 end);
 
-frame:SetScript("OnShow", HideOtherBars);
+frame:SetScript("OnShow", function()
+    Snap();         -- the experience may have changed, or an animation been cut off, while Alt+Z had the bar hidden
+    HideOtherBars();
+end);
 
 frame:SetScript("OnHide", function()
     StopAnimation();
@@ -529,6 +537,17 @@ end
 function ExperienceBar:IsShown()
     return frame:IsShown()
 end
+
+-- A frame of its own: the hidden holder gets no OnUpdate, and the controller's is the fade's.
+local visibilityDriver = CreateFrame("Frame", nil, addon.UIRoot);
+visibilityDriver:SetScript("OnUpdate", function()
+    local hiddenByUs = addon.UIParentFadeHelper:IsHidingUI();
+    if hiddenByUs or UIParent:IsShown() then
+        holder:Show();
+    else
+        holder:Hide();
+    end
+end);
 
 -- The fill follows the experience by itself (Sync). The events are for showing and hiding: the level cap, and a bar
 -- that could not show because the experience was not known yet.

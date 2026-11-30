@@ -22,12 +22,29 @@ addon.UIParentFadeHelper = FadeHelper;
 
 -- The UI is never hidden in combat (retail does the same). Showing it is not gated: PLAYER_REGEN_DISABLED may already
 -- count as combat, and a UI that stays hidden in a fight is worse than a blocked call.
+-- Remembers that the hide is ours. A UIParent that is already hidden (Alt+Z) stays the player's.
+local function HideUIParent()
+    if UIParent:IsShown() then
+        FadeHelper.hidUIParent = true;
+        UIParent:Hide();
+    end
+end
+
 local function ShowUIParent(state)
     if state then
         UIParent:Show();
     elseif not InCombatLockdown() then
-        UIParent:Hide();
+        HideUIParent();
     end
+end
+
+-- True while UIParent is hidden by us, not by Alt+Z or the game. Has to be polled: it forgets our hide once
+-- UIParent is seen shown again, so that a later Alt+Z does not count as ours.
+function FadeHelper:IsHidingUI()
+    if UIParent:IsShown() then
+        self.hidUIParent = false;
+    end
+    return self.hidUIParent == true
 end
 
 function FadeHelper:RegisterInterruptEvents(state)
@@ -51,7 +68,7 @@ function FadeHelper:HideUIParentInstantly()
     if not InCombatLockdown() then
         self.fadeDelta = -1;
         UIParent:SetAlpha(1);       -- the alpha of the next Alt+Z or fade-in starts clean
-        UIParent:Hide();
+        HideUIParent();
     end
 end
 
