@@ -1,5 +1,5 @@
 ## Interface: 30300
-## Version: 1.8.0
+## Version: 1.9.0
 ## Title: Dialogue UI
 ## Notes: Quest Dialogue UI (WotLK 3.3.5a port)
 ## Author: Navardraz
@@ -45,6 +45,8 @@ Code\Dialogue\DialogueUI.lua
 Code\Dialogue\AlertFrame.lua
 Code\Dialogue\HideUI.lua
 Code\Dialogue\ExperienceBar.lua
+Code\Dialogue\ReputationBar.lua
+Code\Dialogue\StatusBarTest.lua
 Code\Widget\Widget_QuestItemDisplay.lua
 Code\Widget\Widget_QuickSlot.lua
 Code\Book\BookFormatter.lua

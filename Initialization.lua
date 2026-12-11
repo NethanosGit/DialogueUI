@@ -1,4 +1,4 @@
-local VERSION_TEXT = "1.8.0";
+local VERSION_TEXT = "1.9.0";
 
 
 local addonName, addon = ...;
@@ -47,6 +47,12 @@ local DefaultValues = {
     --Experience bar at the bottom of the screen (see ExperienceBar.lua)
     ShowEXPBar = true,                          --Shown while the parchment is open
         ShowEXPBarAlways = false,               --Also without a conversation, as the game's experience bar (needs ShowEXPBar). Not in retail
+        ShowEXPBarHover = false,                --With Always Show: only while the cursor is over the bar, with a fade (needs ShowEXPBarAlways)
+
+    --Reputation bar of the watched faction, above the experience bar (see ReputationBar.lua). Not in retail
+    ShowREPBar = true,                          --Shown while the parchment is open
+        ShowREPBarAlways = false,               --Also without a conversation, as the game's reputation bar (needs ShowREPBar)
+        ShowREPBarHover = false,                --With Always Show: only while the cursor is over the bar, with a fade (needs ShowREPBarAlways)
 
     --Reward tooltip
     UseBlizzardTooltip = false,

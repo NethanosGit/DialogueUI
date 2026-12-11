@@ -749,7 +749,7 @@ function QuestItemDisplay:TryDisplayItem(itemID, isRequery)
     if readable then
         isReadable = true;
     end
-    if not bag and (isReadable or isStartQuest) and not isRequery then
+    if not bag and not isRequery then
         -- The item may not have reached the bag yet: look again so the button has a slot to use.
         After(REQUERY_DELAY, function()
             self:TryDisplayItem(itemID, true);
@@ -1071,15 +1071,20 @@ function QuestItemDisplay:OnItemLooted(itemID, isRetry)
         return
     end
 
-    if not isLore and not isInBag then
+    if not isInBag and not isRetry then
         -- The loot message can arrive before the item reaches the bag, and the readable flag is only in the bag.
-        if not isRetry and not pendingLoot[itemID] then
+        -- A quest item with flavor text counts as lore without it, so wait here too, or the popup gets no Read button.
+        if not pendingLoot[itemID] then
             pendingLoot[itemID] = true;
             After(REQUERY_DELAY, function()
                 pendingLoot[itemID] = nil;
                 self:OnItemLooted(itemID, true);
             end);
         end
+        return
+    end
+
+    if not isLore and not isInBag then
         return
     end
 
