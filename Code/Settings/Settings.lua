@@ -600,9 +600,9 @@ do
 end
 
 -- Font: names what is wrong when the saved font is gone, and where to get more fonts.
-local function Font_Tooltip()
-    local text = L["Font Desc"];
-    local value = GetDBValue("FontText");
+local function Font_BuildTooltip(description, dbKey)
+    local text = description;
+    local value = GetDBValue(dbKey);
     if value ~= "default" and value ~= "system" and FontUtil:GetFontFile(value) ~= value then
         text = text .. "\n\n" .. L["Font Missing"];
     end
@@ -610,6 +610,12 @@ local function Font_Tooltip()
         text = text .. "\n\n" .. L["Font No Shared Media"];
     end
     return text
+end
+local function Font_Tooltip()
+    return Font_BuildTooltip(L["Font Desc"], "FontText")
+end
+local function LootFont_Tooltip()
+    return Font_BuildTooltip(L["Loot UI Font Desc"], "LootUI_FontText")
 end
 -- The menu draws each name in its own font; the files are resolved when a page is shown.
 local function Font_GetChoices()
@@ -870,6 +876,8 @@ local Schematic = {
                     {dbValue = 7, valueText = "18"},
                 },
             },
+            {type = "DropdownButton", name = L["Font"], description = L["Loot UI Font Desc"], tooltip = LootFont_Tooltip, dbKey = "LootUI_FontText",
+                requiredParentValueAnd = {LootUI = true}, choices = Font_GetChoices, getChoiceFile = Font_GetChoiceFile},
             {type = "ArrowOption", name = L["Fade Out Delay Per Item"], description = L["Fade Out Delay Per Item Desc"], dbKey = "LootUI_FadeDelayPerItem",
                 requiredParentValueAnd = {LootUI = true},
                 choices = {
@@ -926,6 +934,13 @@ local Schematic = {
                 requiredParentValueAnd = {LootUI = true}},
             {type = "Checkbox", name = L["Show Reputation Changes"], description = L["Show Reputation Changes Desc"], dbKey = "LootUI_ShowReputation",
                 requiredParentValueAnd = {LootUI = true}},
+            {type = "ArrowOption", name = L["Currency Text Format"], description = L["Currency Text Format Desc"], dbKey = "LootUI_CurrencyTextFormat",
+                requiredParentValueAnd = {LootUI = true},
+                choices = {
+                    {dbValue = 1, valueText = L["Currency Format Text"]},
+                    {dbValue = 2, valueText = L["Currency Format Icons"]},
+                },
+            },
             {type = "Checkbox", name = L["Show Any Money Changes"], description = L["Show Any Money Changes Desc"], dbKey = "LootUI_ShowAllMoneyChange",
                 requiredParentValueAnd = {LootUI = true}},
             {type = "Checkbox", name = L["Show Any Currency Changes"], description = L["Show Any Currency Changes Desc"], dbKey = "LootUI_ShowAllCurrencyChange",

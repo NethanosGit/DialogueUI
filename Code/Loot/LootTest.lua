@@ -76,7 +76,7 @@ local function MakeMoney(copper, slotIndex)
         slotIndex = slotIndex,
         copper = copper,
         quantity = copper,
-        name = addon.MoneyUtil:GetShortText(copper),
+        name = addon.MoneyUtil:GetLootText(copper),
         quality = 1,
         looted = false,
         test = true,
@@ -289,3 +289,7 @@ end
 addon.CallbackRegistry:Register("SettingChanged.LootUI_ItemsPerPage", RefillPreview);
 addon.CallbackRegistry:Register("SettingChanged.LootUI_CombineItem", RefillPreview);
 addon.CallbackRegistry:Register("SettingChanged.LootUI_HideTitle", RefillPreview);
+-- Another font has other glyph widths, and the money rows are written again in the chosen currency format.
+addon.CallbackRegistry:Register("SettingChanged.LootUI_FontText", RefillPreview);
+addon.CallbackRegistry:Register("SettingChanged.LootUI_FontSize", RefillPreview);      -- coin icons are as tall as the item names
+addon.CallbackRegistry:Register("SettingChanged.LootUI_CurrencyTextFormat", RefillPreview);

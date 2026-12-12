@@ -206,16 +206,46 @@ local DEFAULT_SIZE_ID = 1;
 local sizeID = DEFAULT_SIZE_ID;
 local sizedFonts = {};                  -- [fontObject] = height at the default choice
 
--- Like FontUtil:GetColoredFont, and the font follows the loot window's font size. No outline.
+-- Font ("LootUI_FontText", same values as the UI tab's "FontText" but a setting of its own).
+local function GetLootFontFile()
+    return addon.FontUtil:GetFontFile(addon.GetDBValue("LootUI_FontText"))
+end
+
+-- Like FontUtil:GetColoredFont, and the font follows the loot window's font and font size. No outline.
 function LootUI.GetSizedFont(name, height, color)
     local fontObject = addon.FontUtil:GetColoredFont(name, height, color);
     if not sizedFonts[fontObject] then
         sizedFonts[fontObject] = height;
-        local file, _, flags = fontObject:GetFont();
-        fontObject:SetFont(file, height + FONT_SIZE_STEP * (sizeID - DEFAULT_SIZE_ID), flags);
+        addon.FontUtil:DetachFromTextFont(name);
+        local _, _, flags = fontObject:GetFont();
+        fontObject:SetFont(GetLootFontFile(), height + FONT_SIZE_STEP * (sizeID - DEFAULT_SIZE_ID), flags);
     end
     return fontObject
 end
+
+-- Fonts that keep a file of their own (the owned count's number font), not the Font setting.
+local fixedFileFonts = {};
+
+function LootUI.SetFixedFontFile(fontObject, file)
+    fixedFileFonts[fontObject] = true;
+    local _, size, flags = fontObject:GetFont();
+    fontObject:SetFont(file, size, flags);
+end
+
+-- New file, same height and outline.
+local function ApplyLootFont()
+    local file = GetLootFontFile();
+    for fontObject in pairs(sizedFonts) do
+        if not fixedFileFonts[fontObject] then
+            local _, size, flags = fontObject:GetFont();
+            fontObject:SetFont(file, size, flags);
+        end
+    end
+end
+
+addon.CallbackRegistry:Register("SettingChanged.LootUI_FontText", ApplyLootFont);
+-- The font list is complete once all addons have loaded: a saved font that is gone falls back to the default.
+addon.CallbackRegistry:Register("PLAYER_ENTERING_WORLD", ApplyLootFont);
 
 local function ApplyFontSize(id)
     if type(id) ~= "number" or id < 0 or id > 7 or id == sizeID then

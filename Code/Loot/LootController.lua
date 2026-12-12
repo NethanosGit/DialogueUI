@@ -273,7 +273,7 @@ function EL:ProcessMoneyFromLoot()
                 slotType = Def.SLOT_TYPE_MONEY,
                 quantity = delta,
                 copper = delta,
-                name = MoneyUtil:GetShortText(delta),
+                name = MoneyUtil:GetLootText(delta),
                 quality = 1,
             });
         end

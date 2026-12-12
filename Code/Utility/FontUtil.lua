@@ -141,6 +141,14 @@ function FontUtil:GetTextFontFile()
     return self:GetFontFile(addon.GetDBValue("FontText"))
 end
 
+-- Font objects that follow another font setting (the loot window's "LootUI_FontText"). The "FontText" setting
+-- leaves them alone; their owner sets their file.
+local detachedFonts = {};
+
+function FontUtil:DetachFromTextFont(name)
+    detachedFonts[name] = true;
+end
+
 -- Entries of the Font dropdown: array of {name = shown text, dbValue = saved value}.
 function FontUtil:GetFontChoices()
     installedList, installedSet = nil, nil;      -- look at the registered fonts again
@@ -291,7 +299,7 @@ local function ApplyUserFont()
     local changed = file ~= (appliedFile or GetDefaultFontFile());
     appliedFile = file;
     for name, fontObject in pairs(fontObjects) do
-        if name ~= COUNT_FONT_NAME then
+        if name ~= COUNT_FONT_NAME and not detachedFonts[name] then
             local _, height, flags = fontObject:GetFont();
             fontObject:SetFont(file, height, flags);
         end

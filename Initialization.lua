@@ -1,4 +1,4 @@
-local VERSION_TEXT = "1.9.0";
+local VERSION_TEXT = "1.10.0";
 
 
 local addonName, addon = ...;
@@ -112,6 +112,7 @@ local DefaultValues = {
         LootUI_Theme = 1,                       --1 Brown, 2 Dark, only for the loot window (needs LootUI)
         FastLoot = true,                        --Loot right when the window opens on auto loot, no delay (needs LootUI)
         LootUI_FontSize = 1,                    --0..7 = 11 to 18 like FontSizeBase, but only for the loot window (needs LootUI)
+        LootUI_FontText = "default",            --Same values as FontText, but only for the loot window (needs LootUI)
         LootUI_FadeDelayPerItem = 0.25,         --Seconds the window stays longer per item, 0.25..1 in steps of 0.25 (needs LootUI)
         LootUI_ItemsPerPage = 6,                --Items on one page of the notification window, 5..8 (needs LootUI)
         LootUI_BackgroundAlpha = 0.5,           --Opacity of the notification window background, 0..1 in steps of 0.1 (needs LootUI)
@@ -123,6 +124,7 @@ local DefaultValues = {
         LootUI_HotkeyName = "E",                --The key of Take All (needs LootUI_UseHotkey)
         LootUI_HideTitle = false,               --Leave the "You Received" text above the notification window empty (needs LootUI)
         LootUI_ShowReputation = false,          --Reputation gains in the window (needs LootUI)
+        LootUI_CurrencyTextFormat = 1,          --Money in the loot window: 1 Text (12g 34s), 2 Coin icons (see MoneyUtil.lua) (needs LootUI)
         LootUI_ShowAllMoneyChange = false,     --Every gain of money, not only the looted one (needs LootUI)
         LootUI_ShowAllCurrencyChange = false,   --Every gain of honor / arena points and currencies, not only looted ones (needs LootUI)
         LootUI_GrowUpwards = false,         --The window's bottom left stays still and it grows upwards, instead of the top left staying still (needs LootUI)
@@ -210,6 +212,11 @@ local function LoadDatabase()
     end
 
     local type = type;
+
+    --The loot window used FontText before it had a font of its own: keep the font the player had there.
+    if DB.LootUI_FontText == nil and type(DB.FontText) == "string" then
+        DB.LootUI_FontText = DB.FontText;
+    end
 
     for dbKey, defaultValue in pairs(DefaultValues) do
         --Some settings are inter-connected so we load all values first

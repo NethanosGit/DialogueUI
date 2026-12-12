@@ -209,6 +209,12 @@ function ItemFrame:SetRowWidth(width)
     self.name:SetWidth(width - (self.nameLeft or Def.NAME_LEFT) - NAME_RIGHT_PAD);
 end
 
+-- Height of the item name font (follows the loot Font Size): the coin icons of the money text are as tall.
+function ItemFrame:GetNameFontHeight()
+    local _, height = self.nameFont:GetFont();
+    return height
+end
+
 function ItemFrame:SetNameByQuality(name, quality)
     self.quality = quality or 1;
     self.name:SetText(name or "");
@@ -334,7 +340,7 @@ function ItemFrame:SetMoney(data)
     local text;
     if copper then
         data.copper = copper;
-        text = MoneyUtil:GetShortText(copper);
+        text = MoneyUtil:GetLootText(copper, self:GetNameFontHeight());
     else
         text = gsub(data.name or "", "%c+", ", ");
     end
@@ -615,7 +621,7 @@ function ItemFrame:AnimateMoney(fromCopper, toCopper)
         t = t + elapsed;
         local p = min(1, t / duration);
         local value = floor(fromCopper + (toCopper - fromCopper) * p);
-        self.name:SetText(MoneyUtil:GetShortText(value));
+        self.name:SetText(MoneyUtil:GetLootText(value, self:GetNameFontHeight()));
         if p >= 1 then
             driver:SetScript("OnUpdate", nil);
         end
@@ -851,8 +857,7 @@ function LootUI.CreateItemFrame(parent, lootFrame)
     -- Owned count, drawn on top of the border like a stack count.
     row.ownedCount = top:CreateFontString(nil, "OVERLAY");
     local countFont = LootUI.GetFont(OWNED_COUNT_FONT[1], OWNED_COUNT_FONT[2], OWNED_COUNT_FONT[3]);
-    local _, countHeight, countFlags = countFont:GetFont();
-    countFont:SetFont(COUNT_FONT_FILE, countHeight, countFlags);       -- the later size and outline changes keep the file
+    LootUI.SetFixedFontFile(countFont, COUNT_FONT_FILE);       -- the later size, outline and font changes keep the file
     row.ownedCount:SetFontObject(countFont);
     row.ownedCount:SetJustifyH("RIGHT");
     row.ownedCount:SetJustifyV("BOTTOM");
