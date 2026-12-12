@@ -475,37 +475,37 @@ local function MeasureWidth(fontObject, text)
     return measurer:GetStringWidth()
 end
 
--- Gives a FontString the width of its text (at most maxWidth, then it wraps). Returns the width used.
+-- Gives a FontString the width of its text (at most maxWidth, then it wraps). Returns the width used and the
+-- wrapped height. Height 0 lets the FontString grow to its lines; GetHeight can still report one line here.
 local function FitWidth(fontString, fontObject, text, maxWidth)
     local width = MeasureWidth(fontObject, text);
     if width > maxWidth then
-        fontString:SetWidth(maxWidth);
-        return maxWidth
+        width = maxWidth;
+    else
+        width = math.ceil(width) + 2;      -- spare pixels so rounding never wraps the last word
     end
-    width = math.ceil(width) + 2;      -- spare pixels so rounding never wraps the last word
     fontString:SetWidth(width);
-    return width
+    fontString:SetHeight(0);
+    return width, fontString:GetStringHeight()
 end
 
 function QuestItemDisplay:Layout(hasDescription, hasButton)
     local maxWidth = GetMaxTextWidth();
     local title, desc, btn = self.title, self.desc, self.textButton;
 
-    local titleWidth = FitWidth(title, TitleFont, title:GetText(), maxWidth);
-    local titleHeight = title:GetHeight();
+    local titleWidth, titleHeight = FitWidth(title, TitleFont, title:GetText(), maxWidth);
     local descWidth, descHeight = 0, 0;
     if hasDescription then
-        descWidth = FitWidth(desc, DescFont, desc:GetText(), maxWidth);
-        descHeight = desc:GetHeight();
+        descWidth, descHeight = FitWidth(desc, DescFont, desc:GetText(), maxWidth);
     end
     if hasDescription then desc:Show() else desc:Hide() end;
 
     local buttonWidth, buttonHeight = 0, 0;
     if hasButton then
         local iconWidth = btn.markIcon:IsShown() and (BUTTON_ICON_SIZE + PADDING_BUTTON_V) or 0;
-        local textWidth = FitWidth(btn.text, ButtonFont, btn.text:GetText(), maxWidth - 2 * PADDING_BUTTON_H - iconWidth);
+        local textWidth, textHeight = FitWidth(btn.text, ButtonFont, btn.text:GetText(), maxWidth - 2 * PADDING_BUTTON_H - iconWidth);
         buttonWidth = textWidth + iconWidth + 2 * PADDING_BUTTON_H;
-        buttonHeight = math.floor(btn.text:GetHeight() + 2 * PADDING_BUTTON_V + 0.5);
+        buttonHeight = math.floor(textHeight + 2 * PADDING_BUTTON_V + 0.5);
     end
 
     local textWidthMax = math.floor(max(titleWidth + CLOSE_BUTTON_SIZE, descWidth, buttonWidth) + 0.5);
