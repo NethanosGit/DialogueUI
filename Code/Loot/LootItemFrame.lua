@@ -224,6 +224,21 @@ end
 
 -- Stacked items of a merged row (gray items): up to 4 complete item frames (icon and border) laid over each other
 -- with an offset, the first on top. The ones below are darker.
+-- Item Borders Opacity and Item Background Opacity (MainFrame:SetItemAlpha). SetAlpha keeps apart from the vertex
+-- colors that SetBorderColor and the stack shading set.
+function ItemFrame:SetItemAlpha(borderAlpha, backgroundAlpha)
+    self.borderAlpha = borderAlpha;
+    self.border:SetAlpha(borderAlpha);
+    for _, piece in ipairs(self.background) do
+        piece:SetAlpha(backgroundAlpha);
+    end
+    if self.stacked then
+        for _, s in ipairs(self.stacked) do
+            s.border:SetAlpha(borderAlpha);
+        end
+    end
+end
+
 function ItemFrame:SetStackedIcons(mergedData)
     self.stacked = self.stacked or {};
     for _, s in ipairs(self.stacked) do
@@ -247,6 +262,7 @@ function ItemFrame:SetStackedIcons(mergedData)
             s.border = s:CreateTexture(nil, "OVERLAY");
             s.border:SetAllPoints(s);
             ThemeUtil:BindTexture(s.border, BORDER_FILE);
+            s.border:SetAlpha(self.borderAlpha or 1);
             self.stacked[i] = s;
         end
         local shade = 1 - (i - 1) * 0.2;

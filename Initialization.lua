@@ -1,4 +1,4 @@
-local VERSION_TEXT = "1.10.0";
+local VERSION_TEXT = "1.11.0";
 
 
 local addonName, addon = ...;
@@ -116,6 +116,8 @@ local DefaultValues = {
         LootUI_FadeDelayPerItem = 0.25,         --Seconds the window stays longer per item, 0.25..1 in steps of 0.25 (needs LootUI)
         LootUI_ItemsPerPage = 6,                --Items on one page of the notification window, 5..8 (needs LootUI)
         LootUI_BackgroundAlpha = 0.5,           --Opacity of the notification window background, 0..1 in steps of 0.1 (needs LootUI)
+        LootUI_ItemBorderAlpha = 1,             --Opacity of the icon borders of the notification window's rows, 0..1 in steps of 0.1 (needs LootUI)
+        LootUI_ItemBackgroundAlpha = 1,         --Opacity of the name backgrounds of the notification window's rows, 0..1 in steps of 0.1 (needs LootUI)
         LootUI_ShowItemCount = true,            --Owned count (bags and bank) on the icon of an item row (needs LootUI)
         LootUI_CombineItem = true,              --Gray items on one "Junk Items" row (needs LootUI)
         LootUI_LowFrameStrata = false,          --Notification window behind other UI, "Send to Back" (needs LootUI)
