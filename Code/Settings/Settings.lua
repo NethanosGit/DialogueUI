@@ -1093,8 +1093,9 @@ KeybindCapture:RegisterEvent("PLAYER_REGEN_ENABLED");
 KeybindCapture:RegisterEvent("PLAYER_REGEN_DISABLED");
 KeybindCapture:SetScript("OnEvent", function(self, event)
     if event == "PLAYER_REGEN_DISABLED" then
-        -- Cannot change the override bindings any more, so give up the assignment at once.
+        -- Last moment to change the override bindings: give up the assignment and release every key.
         if self.active then
+            ClearOverrideBindings(self);
             self.active = false;
             self:SetScript("OnUpdate", nil);
             self.pendingClear = true;
@@ -2210,9 +2211,15 @@ local function CreateSettingsFrame()
     end);
 
     f.keysEvents = CreateFrame("Frame");
+    f.keysEvents:RegisterEvent("PLAYER_REGEN_DISABLED");
     f.keysEvents:RegisterEvent("PLAYER_REGEN_ENABLED");
-    f.keysEvents:SetScript("OnEvent", function()
-        if f.keysDirty then
+    f.keysEvents:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            if f:IsShown() then
+                ClearOverrideBindings(f);       -- just before the lockdown
+                f.keysDirty = true;
+            end
+        elseif f.keysDirty then
             SettingsUI:UpdateKeys();
         end
     end);

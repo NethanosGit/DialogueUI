@@ -133,9 +133,14 @@ end
 
 -- Hotkey: an override binding that clicks this button, set while the window is open and the player is out of
 -- combat (3.3.5a has no SetPropagateKeyboardInput, so a key handler would swallow the key).
-function TakeAll:UpdateHotkey()
+-- combatStarting: PLAYER_REGEN_DISABLED, the last moment to release the key (InCombatLockdown is still false then).
+function TakeAll:UpdateHotkey(combatStarting)
+    if InCombatLockdown() then
+        self:SetHotkeyVisual(nil);
+        return
+    end
     ClearOverrideBindings(self);
-    if Def.USE_HOTKEY and Def.TAKE_ALL_KEY and not InCombatLockdown() then
+    if Def.USE_HOTKEY and Def.TAKE_ALL_KEY and not combatStarting then
         self:SetHotkeyVisual(Def.TAKE_ALL_KEY);
         SetOverrideBindingClick(self, true, Def.TAKE_ALL_KEY, self:GetName(), "LeftButton");
     else
@@ -205,15 +210,17 @@ function LootUI.CreateTakeAllButton(parent, lootFrame)
         self.glow.slice:Update(self:GetWidth(), self:GetHeight());
     end);
     button:SetScript("OnHide", function(self)
-        ClearOverrideBindings(self);
+        if not InCombatLockdown() then
+            ClearOverrideBindings(self);        -- in combat it was already released when the fight started
+        end
         self.glowDriver:SetScript("OnUpdate", nil);
         self.glow:Hide();
     end);
     button:RegisterEvent("PLAYER_REGEN_DISABLED");
     button:RegisterEvent("PLAYER_REGEN_ENABLED");
-    button:SetScript("OnEvent", function(self)
-        if self:IsShown() then
-            self:UpdateHotkey();
+    button:SetScript("OnEvent", function(self, event)
+        if self:IsVisible() then
+            self:UpdateHotkey(event == "PLAYER_REGEN_DISABLED");
         end
     end);
 
