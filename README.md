@@ -43,6 +43,7 @@ Pick the **Brown** (parchment) or **Dark** theme. You can also change the frame 
 ### Quest dialogue
 - Quest text, objectives and rewards on one page, with a footer of Accept / Continue / Complete buttons.
 - Number-key shortcuts for the options in a quest or gossip list, and a key to confirm.
+- An NPC that only offers a single shop, trainer or flight map opens it straight away.
 - Optional **Instant Quest Text** (no fade-in), **Hide UI** while talking to an NPC, and a **Show NPC Name** toggle.
 
 ### Quest type label
