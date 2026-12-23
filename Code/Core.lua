@@ -43,14 +43,17 @@ local function IsEmptyGossip()
         and (GetNumGossipActiveQuests() or 0) == 0
 end
 
--- As the game's GossipFrame: an NPC with nothing but one shop, trainer, flight map... goes straight to it.
+-- As the game's GossipFrame: an NPC with nothing but one shop, trainer, flight map... goes straight to it. Many NPCs are
+-- flagged to show their page anyway (ForceGossip). The game obeys that for all of them, we do not for shops and trainers.
 local function IsSingleInteraction()
-    if GetNumGossipOptions() ~= 1 or (GetNumGossipAvailableQuests() or 0) ~= 0 or (GetNumGossipActiveQuests() or 0) ~= 0
-        or (ForceGossip and ForceGossip()) then
+    if GetNumGossipOptions() ~= 1 or (GetNumGossipAvailableQuests() or 0) ~= 0 or (GetNumGossipActiveQuests() or 0) ~= 0 then
         return false
     end
     local _, gossipType = GetGossipOptions();
-    return gossipType ~= nil and gossipType ~= "gossip"
+    if gossipType == "vendor" or gossipType == "trainer" then
+        return true
+    end
+    return gossipType ~= nil and gossipType ~= "gossip" and not (ForceGossip and ForceGossip())
 end
 
 local EL = CreateFrame("Frame");
