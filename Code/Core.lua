@@ -43,6 +43,19 @@ local function IsEmptyGossip()
         and (GetNumGossipActiveQuests() or 0) == 0
 end
 
+-- As the game's GossipFrame: an NPC with nothing but one shop, trainer, flight map... goes straight to it. Many NPCs are
+-- flagged to show their page anyway (ForceGossip). The game obeys that for all of them, we do not for shops and trainers.
+local function IsSingleInteraction()
+    if GetNumGossipOptions() ~= 1 or (GetNumGossipAvailableQuests() or 0) ~= 0 or (GetNumGossipActiveQuests() or 0) ~= 0 then
+        return false
+    end
+    local _, gossipType = GetGossipOptions();
+    if gossipType == "vendor" or gossipType == "trainer" then
+        return true
+    end
+    return gossipType ~= nil and gossipType ~= "gossip" and not (ForceGossip and ForceGossip())
+end
+
 local EL = CreateFrame("Frame");
 local hideToken = 0;
 
@@ -76,7 +89,11 @@ function EL:OnEvent(event)
         return
     end
     if ShowEvents[event] then
-        if event == "GOSSIP_SHOW" and not MainFrame:IsShown() and IsEmptyGossip() then
+        if event == "GOSSIP_SHOW" and IsSingleInteraction() then
+            self:HideNextUpdate();      -- a page still up from a quest just finished; also cancels a pending show
+            addon.UIParentFadeHelper:RestoreIfHidden();
+            SelectGossipOption(1);
+        elseif event == "GOSSIP_SHOW" and not MainFrame:IsShown() and IsEmptyGossip() then
             self:ShowLater(event);
         else
             self:CancelPendingHide();

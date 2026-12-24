@@ -614,10 +614,20 @@ function MainFrame:AddToUISpecialFrames(state)
             self.isUISpecialFrame = true;
         end
     elseif self.isUISpecialFrame then
-        ClearOverrideBindings(self);
+        if not InCombatLockdown() then
+            ClearOverrideBindings(self);
+        end
         self.isUISpecialFrame = false;
     end
 end
+
+-- Key bindings cannot change in combat: Esc is released just before it starts and taken back when it ends.
+local keyEvents = CreateFrame("Frame");
+keyEvents:RegisterEvent("PLAYER_REGEN_DISABLED");
+keyEvents:RegisterEvent("PLAYER_REGEN_ENABLED");
+keyEvents:SetScript("OnEvent", function(_, event)
+    MainFrame:AddToUISpecialFrames(event == "PLAYER_REGEN_ENABLED" and MainFrame:IsShown() and MainFrame.manualMode);
+end);
 
 function MainFrame:IsInManualMode()
     return self.manualMode

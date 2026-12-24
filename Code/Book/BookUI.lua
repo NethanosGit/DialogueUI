@@ -590,11 +590,17 @@ function Book:Init()
     frame:SetScript("OnShow", function() Book:OnShow(); end);
     frame:SetScript("OnHide", function() Book:OnHide(); end);
 
-    -- Key bindings cannot change in combat: apply them when it ends.
+    -- Key bindings cannot change in combat: release them just before it starts, apply them when it ends.
     local combatFrame = CreateFrame("Frame");
+    combatFrame:RegisterEvent("PLAYER_REGEN_DISABLED");
     combatFrame:RegisterEvent("PLAYER_REGEN_ENABLED");
-    combatFrame:SetScript("OnEvent", function()
-        if Book.keysDirty then
+    combatFrame:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            if frame:IsShown() then
+                ClearOverrideBindings(frame);
+                Book.keysDirty = true;
+            end
+        elseif Book.keysDirty then
             Book:UpdateKeys();
         end
     end);

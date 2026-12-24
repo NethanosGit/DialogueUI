@@ -20,19 +20,43 @@ local HIDE_UI_BOOK = false;         -- the Readables setting
 local FadeHelper = CreateFrame("Frame", nil, addon.UIRoot);
 addon.UIParentFadeHelper = FadeHelper;
 
--- The UI is never hidden in combat (retail does the same). Showing it is not gated: PLAYER_REGEN_DISABLED may already
--- count as combat, and a UI that stays hidden in a fight is worse than a blocked call.
+-- The game's red error text ("Inventory is full") is a child of UIParent. It hangs on our root while the UI is hidden,
+-- above the parchment, so a refused accept or turn-in still says why.
+local errorsStrata;             -- its own strata, while we have it
+
+local function TakeOutErrorsFrame()
+    if UIErrorsFrame and not errorsStrata and UIErrorsFrame:GetParent() == UIParent then
+        errorsStrata = UIErrorsFrame:GetFrameStrata();
+        UIErrorsFrame:SetParent(addon.UIRoot);
+        UIErrorsFrame:SetFrameStrata("DIALOG");
+    end
+end
+
+local function RestoreErrorsFrame()
+    if errorsStrata then
+        UIErrorsFrame:SetParent(UIParent);
+        UIErrorsFrame:SetFrameStrata(errorsStrata);
+        errorsStrata = nil;
+    end
+end
+
+-- The UI is never hidden in combat (retail does the same). It cannot be shown in combat either (UIParent is protected
+-- then), so it is brought back on PLAYER_REGEN_DISABLED, which fires just before the lockdown.
 -- Remembers that the hide is ours. A UIParent that is already hidden (Alt+Z) stays the player's.
 local function HideUIParent()
     if UIParent:IsShown() then
         FadeHelper.hidUIParent = true;
+        TakeOutErrorsFrame();
         UIParent:Hide();
     end
 end
 
 local function ShowUIParent(state)
     if state then
-        UIParent:Show();
+        if not UIParent:IsShown() then
+            UIParent:Show();
+        end
+        RestoreErrorsFrame();
     elseif not InCombatLockdown() then
         HideUIParent();
     end
@@ -43,18 +67,17 @@ end
 function FadeHelper:IsHidingUI()
     if UIParent:IsShown() then
         self.hidUIParent = false;
+        RestoreErrorsFrame();
     end
     return self.hidUIParent == true
 end
 
 function FadeHelper:RegisterInterruptEvents(state)
-    -- Combat, movies and cinematics need the UI back at once.
+    -- Movies and cinematics need the UI back at once.
     if state then
-        self:RegisterEvent("PLAYER_REGEN_DISABLED");
         self:RegisterEvent("PLAY_MOVIE");
         self:RegisterEvent("CINEMATIC_START");
     else
-        self:UnregisterEvent("PLAYER_REGEN_DISABLED");
         self:UnregisterEvent("PLAY_MOVIE");
         self:UnregisterEvent("CINEMATIC_START");
     end
@@ -77,10 +100,27 @@ function FadeHelper:ShowUIParentInstantly()
     self:SnapToFadeResult();
 end
 
-function FadeHelper:OnEvent()
-    self:ShowUIParentInstantly();
+-- Brings the UI back at once if we hid it or a fade is running. A UI hidden with Alt+Z is left alone.
+function FadeHelper:RestoreIfHidden()
+    if self.fadeDelta or self:IsHidingUI() then
+        self:ShowUIParentInstantly();
+    end
 end
-FadeHelper:SetScript("OnEvent", FadeHelper.OnEvent);
+
+FadeHelper:SetScript("OnEvent", FadeHelper.RestoreIfHidden);
+
+-- Listened to all the time, not only during a fade: the UI is needed as well when these come in the middle of a
+-- conversation. PLAYER_REGEN_ENABLED is a safety net.
+FadeHelper:RegisterEvent("PLAYER_REGEN_DISABLED");
+FadeHelper:RegisterEvent("PLAYER_REGEN_ENABLED");
+FadeHelper:RegisterEvent("READY_CHECK");
+FadeHelper:RegisterEvent("LFG_PROPOSAL_SHOW");
+
+-- The game's popups are children of UIParent. Some gossip options ask for a confirmation in one (dual talent
+-- specialization), and without the UI the click would seem to do nothing. Also summons, party invites...
+hooksecurefunc("StaticPopup_Show", function()
+    FadeHelper:RestoreIfHidden();
+end);
 
 function FadeHelper:SnapToFadeResult(inCombat)
     self:SetScript("OnUpdate", nil);
@@ -148,8 +188,8 @@ function FadeHelper:FadeOutUI(forced)
 end
 
 function FadeHelper:FadeInUI()
-    if self.fadeDelta == 1 then
-        return
+    if self.fadeDelta == 1 or not (self.fadeDelta or self:IsHidingUI()) then
+        return      -- already on its way, or there is nothing of ours to bring back
     end
     self.fadeDelta = 1;
 

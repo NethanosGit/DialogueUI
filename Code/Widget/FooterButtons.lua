@@ -45,8 +45,16 @@ Footer.__index = Footer;
 -- Click actions
 ---------------------------------------------------------------------------
 
+-- A quest that flags the player for PvP asks first, with the game's own popup (as QuestFrame does). The popup accepts or
+-- declines the quest itself.
+local PVP_POPUP = "CONFIRM_ACCEPT_PVP_QUEST";
+
 local function OnClick_Accept()
-    AcceptQuest();
+    if QuestFlagsPVP and QuestFlagsPVP() then
+        StaticPopup_Show(PVP_POPUP);
+    else
+        AcceptQuest();
+    end
 end
 
 -- Retail SetButtonDeclineQuest / SetButtonCancelQuestProgress: a quest that was chosen from a list (gossip or
@@ -170,6 +178,9 @@ end
 function Footer:SetPage(event, page)
     self.event, self.page = event, page;
     self.rowNames = nil;        -- only the first-contact page sets them, after SetPage (SetRowKeys)
+    if event ~= "QUEST_DETAIL" then
+        StaticPopup_Hide(PVP_POPUP);        -- the quest it asks about is gone
+    end
     self:ApplyAccept();
     self:ApplyExit();
     self:UpdateKeys();
@@ -388,11 +399,22 @@ local function CreateFooterButtons(parent, owner, width, paddingH, paddingBottom
         self:UpdateKeys();
     end);
 
-    -- Key bindings cannot change in combat: apply them when it ends.
+    addon.CallbackRegistry:Register("ParchmentHidden", function()
+        StaticPopup_Hide(PVP_POPUP);
+    end);
+
+    -- Key bindings cannot change in combat: release them just before it starts (PLAYER_REGEN_DISABLED fires before the
+    -- lockdown), so the player has the action bar keys in the fight, and apply them when it ends.
     self.events = CreateFrame("Frame");
+    self.events:RegisterEvent("PLAYER_REGEN_DISABLED");
     self.events:RegisterEvent("PLAYER_REGEN_ENABLED");
-    self.events:SetScript("OnEvent", function()
-        if self.keysDirty then
+    self.events:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            if self.parent:IsShown() then
+                self:ClearKeys();
+                self.keysDirty = true;
+            end
+        elseif self.keysDirty then
             self:UpdateKeys();
         end
     end);
