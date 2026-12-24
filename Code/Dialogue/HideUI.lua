@@ -2,12 +2,101 @@ local _, addon = ...;
 
 -- Settings > Hide UI: fades the game UI out when the dialogue opens and back in when it closes.
 -- Port of FadeHelper in retail's Camera.lua. Retail ends the fade with SetGameUIShown(false/true); 3.3.5a has no such
--- call, so UIParent is hidden and shown (what Alt+Z does). Our own frames hang on addon.UIRoot, so they stay.
+-- call. Our own frames hang on addon.UIRoot, so they stay.
 -- Sub-options (chat window, EXP bar, sparkles, unit names, Enhanced Mode) and camera movement are not ported.
+--
+-- The client draws no chat bubbles while UIParent is hidden, so NPC lines said during a quest turn-in had none.
+-- UIParent itself therefore stays shown: its direct children are hidden instead and shown again afterwards.
+-- Their OnHide/OnShow run just as they did when UIParent was hidden. Moving UIParent off screen does not work:
+-- frames clamped to the screen would stay on it, invisible but clickable.
 
 local CallbackRegistry = addon.CallbackRegistry;
 local InCombatLockdown = InCombatLockdown;
 local UIParent = UIParent;
+local hooksecurefunc = hooksecurefunc;
+
+-- Children of UIParent hidden by us, in order, and which of them are still ours to show again.
+-- A frame that someone else hides while we hold it (HideUIPanel, a closed loot window...) stays hidden.
+local heldFrames;
+local heldSet = {};
+local hookedHide = {};
+local hidingByUs = false;
+local pendingProtected;     -- protected frames that could not be shown in combat
+local PendingFrame = CreateFrame("Frame", nil, addon.UIRoot);   -- not a child of UIParent: we hide those
+
+-- The game's red error text ("Inventory is full") is a child of UIParent. It stays shown above the parchment,
+-- so a refused accept or turn-in still says why.
+local errorsStrata;             -- its own strata, while we have it
+
+local function OnChildHideCalled(frame)
+    if not hidingByUs then
+        heldSet[frame] = nil;
+    end
+end
+
+local function HideChildren()
+    heldFrames = {};
+    local children = { UIParent:GetChildren() };
+    if UIErrorsFrame and not errorsStrata then
+        errorsStrata = UIErrorsFrame:GetFrameStrata();
+        UIErrorsFrame:SetFrameStrata("DIALOG");
+    end
+    for _, frame in ipairs(children) do
+        if frame:IsShown() and frame ~= UIErrorsFrame then
+            if not hookedHide[frame] then
+                hookedHide[frame] = true;
+                hooksecurefunc(frame, "Hide", OnChildHideCalled);
+            end
+            hidingByUs = true;
+            frame:Hide();
+            hidingByUs = false;
+            heldFrames[#heldFrames + 1] = frame;
+            -- A tooltip shown again would show stale lines.
+            if frame:GetObjectType() ~= "GameTooltip" then
+                heldSet[frame] = true;
+            end
+        end
+    end
+end
+
+-- Unlike UIParent, protected children (action bars) cannot be shown in combat. The UI is brought back on
+-- PLAYER_REGEN_DISABLED (see FadeHelper); anything still missed is shown when combat ends.
+PendingFrame:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_REGEN_ENABLED");
+    local list = pendingProtected;
+    pendingProtected = nil;
+    if list then
+        for _, frame in ipairs(list) do
+            frame:Show();
+        end
+    end
+end);
+
+local function ShowChildren()
+    local list = heldFrames;
+    heldFrames = nil;
+    if errorsStrata then
+        UIErrorsFrame:SetFrameStrata(errorsStrata);
+        errorsStrata = nil;
+    end
+    if not list then return end;
+
+    local inCombat = InCombatLockdown();
+    for _, frame in ipairs(list) do
+        if heldSet[frame] then
+            heldSet[frame] = nil;
+            if inCombat and frame:IsProtected() then
+                pendingProtected = pendingProtected or {};
+                pendingProtected[#pendingProtected + 1] = frame;
+            else
+                frame:Show();
+            end
+        end
+    end
+    if pendingProtected then
+        PendingFrame:RegisterEvent("PLAYER_REGEN_ENABLED");
+    end
+end
 
 local FADE_OUT_SPEED = 2;       -- alpha per second (retail: 0.5 s)
 local FADE_IN_SPEED = 4;        -- (retail: 0.25 s)
@@ -16,60 +105,31 @@ local UPDATE_INTERVAL = 1/30;
 local HIDE_UI = false;
 local HIDE_UI_BOOK = false;         -- the Readables setting
 
--- Under UIRoot: a frame created without a parent goes under UIParent and would stop running OnUpdate once it is hidden.
+-- Under UIRoot: a frame under UIParent would be hidden with the game UI and stop running OnUpdate.
 local FadeHelper = CreateFrame("Frame", nil, addon.UIRoot);
 addon.UIParentFadeHelper = FadeHelper;
 
--- The game's red error text ("Inventory is full") is a child of UIParent. It hangs on our root while the UI is hidden,
--- above the parchment, so a refused accept or turn-in still says why.
-local errorsStrata;             -- its own strata, while we have it
-
-local function TakeOutErrorsFrame()
-    if UIErrorsFrame and not errorsStrata and UIErrorsFrame:GetParent() == UIParent then
-        errorsStrata = UIErrorsFrame:GetFrameStrata();
-        UIErrorsFrame:SetParent(addon.UIRoot);
-        UIErrorsFrame:SetFrameStrata("DIALOG");
-    end
-end
-
-local function RestoreErrorsFrame()
-    if errorsStrata then
-        UIErrorsFrame:SetParent(UIParent);
-        UIErrorsFrame:SetFrameStrata(errorsStrata);
-        errorsStrata = nil;
-    end
-end
-
--- The UI is never hidden in combat (retail does the same). It cannot be shown in combat either (UIParent is protected
--- then), so it is brought back on PLAYER_REGEN_DISABLED, which fires just before the lockdown.
--- Remembers that the hide is ours. A UIParent that is already hidden (Alt+Z) stays the player's.
+-- The UI is never hidden in combat (retail does the same). It cannot be shown in combat either (some children are
+-- protected), so it is brought back on PLAYER_REGEN_DISABLED, which fires just before the lockdown.
+-- A UIParent that is already hidden (Alt+Z) stays the player's.
 local function HideUIParent()
-    if UIParent:IsShown() then
-        FadeHelper.hidUIParent = true;
-        TakeOutErrorsFrame();
-        UIParent:Hide();
+    if UIParent:IsShown() and not heldFrames then
+        HideChildren();
     end
 end
 
 local function ShowUIParent(state)
     if state then
-        if not UIParent:IsShown() then
-            UIParent:Show();
-        end
-        RestoreErrorsFrame();
+        ShowChildren();
+        UIParent:Show();
     elseif not InCombatLockdown() then
         HideUIParent();
     end
 end
 
--- True while UIParent is hidden by us, not by Alt+Z or the game. Has to be polled: it forgets our hide once
--- UIParent is seen shown again, so that a later Alt+Z does not count as ours.
+-- True while the game UI is hidden by us, not by Alt+Z or the game.
 function FadeHelper:IsHidingUI()
-    if UIParent:IsShown() then
-        self.hidUIParent = false;
-        RestoreErrorsFrame();
-    end
-    return self.hidUIParent == true
+    return heldFrames ~= nil
 end
 
 function FadeHelper:RegisterInterruptEvents(state)
@@ -169,7 +229,7 @@ end
 function FadeHelper:FadeOutUI(forced)
     if not (HIDE_UI or forced) then return end;
 
-    if self.fadeDelta == -1 or (not UIParent:IsShown()) then
+    if self.fadeDelta == -1 or (not UIParent:IsShown()) or self:IsHidingUI() then
         return
     end
     self.fadeDelta = -1;
@@ -195,7 +255,7 @@ function FadeHelper:FadeInUI()
 
     local inCombat = InCombatLockdown();
 
-    if inCombat or UIParent:IsVisible() then
+    if inCombat or (UIParent:IsVisible() and not self:IsHidingUI()) then
         self:SnapToFadeResult(inCombat);
     else
         self.alpha = UIParent:GetAlpha();
