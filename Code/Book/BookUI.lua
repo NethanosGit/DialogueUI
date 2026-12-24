@@ -529,6 +529,15 @@ function Book:Init()
     close:SetScript("OnClick", function() Book:Hide(); end);
     self.closeButton = close;
 
+    -- Settings > Show Copy Text Button: opens the title and text of the readable in the Clipboard window.
+    local copy = addon.CreateCopyTextButton(frame, function(button) Book:OnCopyTextClick(button); end, 1);
+    copy:SetFrameLevel(frame:GetFrameLevel() + 20);
+    copy:SetPoint("RIGHT", close, "LEFT", 9, 0);
+    if not GetDBBool("ShowCopyTextButton") then
+        copy:Hide();
+    end
+    self.copyButton = copy;
+
     -- Hidden FontString that measures the height of wrapped text.
     self.measure = frame:CreateFontString(nil, "ARTWORK");
     self.measure:SetFontObject(Fonts.p);
@@ -609,6 +618,57 @@ function Book:Init()
 end
 
 
+-- Copy Text ----------------------------------------------------------------------------------------------------
+
+-- The book's HTML as plain text: a line ends where a paragraph or line ends, pictures and other tags are dropped.
+local function PlainText(text)
+    text = text:gsub("<[Bb][Rr]%s*/?>", "\n");
+    text = text:gsub("</[Pp]>", "\n");
+    text = text:gsub("</[Hh]%d>", "\n");
+    text = text:gsub("<[^<>]*>", "");
+    text = text:gsub("&quot;", '"');
+    text = text:gsub("&lt;", "<");
+    text = text:gsub("&gt;", ">");
+    text = text:gsub("&amp;", "&");
+    text = text:gsub("\n\n\n+", "\n\n");
+    return text
+end
+
+function Book:GetCopyText()
+    local parts = {};
+    if Cache.title and Cache.title ~= "" then
+        parts[1] = Cache.title;
+    end
+    for _, text in ipairs(Cache.pageTexts or {}) do
+        parts[#parts + 1] = PlainText(text);
+    end
+    if #parts == 0 then
+        return
+    end
+    return table.concat(parts, "\n\n")
+end
+
+function Book:OnCopyTextClick(button)
+    if addon.Clipboard:CloseIfFromSameSender(button) then
+        return
+    end
+    local text = self:GetCopyText();
+    if text then
+        addon.Clipboard:ShowContent(text, button);
+    end
+end
+
+addon.CallbackRegistry:Register("SettingChanged.ShowCopyTextButton", function(value)
+    if Book.copyButton then
+        if value == true then
+            Book.copyButton:Show();
+        else
+            Book.copyButton:Hide();
+        end
+    end
+end);
+
+
 -- Skin -------------------------------------------------------------------------------------------------------
 
 function Book:SetTextureKit(kitID)
@@ -618,6 +678,9 @@ function Book:SetTextureKit(kitID)
     end
     self.kitID = kitID;
     self.kit = kit;
+    if self.copyButton then
+        self.copyButton:SetTheme(kit.shadow and 2 or 1);        -- Dark icon on the metal kit
+    end
     local file = TEXTURE_PATH .. kit.file;
 
     for _, tex in ipairs(kitTextures) do
@@ -1471,6 +1534,9 @@ function Book:OnHide()
         end);
     end
     self:SavePosition();
+    if self.copyButton then
+        addon.Clipboard:CloseIfFromSameSender(self.copyButton);
+    end
     animPlaying = false;
     frame:SetScript("OnUpdate", nil);
     frame:SetAlpha(1);
