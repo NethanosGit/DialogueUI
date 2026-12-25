@@ -177,7 +177,7 @@ function GossipDataProvider:FormatHeaderType(typeText, title)
     return text
 end
 
--- Quest icons (converted BLPs in Textures/Icons). Frequency values as wow-docs: 1 normal, 2 daily, 3 weekly.
+-- Quest icons (converted BLPs in Textures/Icons). 3.3.5a flags daily and repeatable, but has no weekly flag.
 local ICON_AVAILABLE = ICON_PATH .. "AvailableQuest.blp";
 local ICON_DAILY = ICON_PATH .. "DailyQuest.blp";
 local ICON_WEEKLY = ICON_PATH .. "WeeklyQuest.blp";
@@ -391,9 +391,12 @@ local function ReadGossipQuests(quests)
     local stride = numAvailable > 0 and (availableCount / numAvailable) or 3;
     for i = 1, numAvailable do
         local base = (i - 1) * stride;
+        -- 3.3.5a sends 5 values per quest: title, level, isTrivial, isDaily, isRepeatable.
         quests[#quests + 1] = {
             kind = "available", index = i, order = #quests + 1, complete = false,
             title = available[base + 1], level = available[base + 2], trivial = available[base + 3] and true or false,
+            daily = stride >= 5 and available[base + 4] and true or false,
+            repeatable = stride >= 5 and available[base + 5] and true or false,
             select = SelectGossipAvailableQuest,
         };
     end
@@ -421,12 +424,12 @@ end
 -- QUEST_GREETING lists: separate getters per field.
 local function ReadGreetingQuests(quests)
     for i = 1, GetNumAvailableQuests() or 0 do
-        local isTrivial, frequency, isRepeatable = GetAvailableQuestInfo(i);
+        local isTrivial, isDaily, isRepeatable = GetAvailableQuestInfo(i);
         quests[#quests + 1] = {
             kind = "available", index = i, order = #quests + 1, complete = false,
             title = GetAvailableTitle(i), level = GetAvailableLevel(i),
             trivial = isTrivial and true or false,
-            daily = frequency == 2, weekly = frequency == 3,
+            daily = isDaily and true or false,      -- 3.3.5a has no weekly flag here
             repeatable = isRepeatable and true or false,
             select = SelectAvailableQuest,
         };
