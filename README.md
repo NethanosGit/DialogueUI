@@ -62,7 +62,7 @@ When you must choose a reward, the item that sells for the most is marked.
 ![Highest sell price](Preview/MarkHighestSellPrice.png)
 
 ### Upgrade arrow and Valuable Reward Popup (needs Pawn or Journal: Gear Guide)
-With the [Pawn](https://www.curseforge.com/wow/addons/pawn) addon or Journal: Gear Guide installed, reward items that are upgrades for your character get a green arrow. A popup lets you equip such an item directly after turning in the quest. With Journal: Gear Guide, its gear list decides for the gear it knows, and Pawn decides for the rest.
+With the [Pawn](https://www.curseforge.com/wow/addons/pawn) addon or Journal: Gear Guide installed, reward items that are upgrades for your character get a green arrow. A popup lets you equip such an item directly after turning in the quest. A ring or trinket replaces the weaker of the two you wear. With Journal: Gear Guide, its answer counts, the same as on the items in your bags: its gear list decides for the gear it knows, and Pawn for the rest, for the spec you play.
 
 ![Valuable reward popup](Preview/QuickSlotQuestReward.png)
 

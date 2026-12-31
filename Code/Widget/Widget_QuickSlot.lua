@@ -8,7 +8,7 @@ local _, addon = ...;
 --   * equipping is a plain EquipItemByName (not protected), so it does not work in combat (the button is greyed out);
 --   * no "Press Key To Use Item" hotkey;
 --   * the auto close countdown is a ring of dots around the close button (no mask textures in 3.3.5a);
---   * a ring or trinket goes to the first slot the game picks, even when Pawn compared it to the second slot.
+--   * a ring or trinket replaces the weaker of the two you wear (TooltipCompare:GetWeakerSlot).
 local L = addon.L;
 local API = addon.API;
 local GetDBValue = addon.GetDBValue;
@@ -584,7 +584,12 @@ function QuickSlot.OnClick(f, button)
         end
     elseif button == "LeftButton" then
         if f.isEditMode or not f.enabled or f.done or not f.link or InCombatLockdown() then return end;
-        EquipItemByName(f.link);        -- bind-on-equip: the game asks for confirmation itself
+        local slot = TooltipCompare:GetWeakerSlot(f.link);
+        if slot then
+            EquipItemByName(f.link, slot);      -- bind-on-equip: the game asks for confirmation itself
+        else
+            EquipItemByName(f.link);
+        end
     end
 end
 

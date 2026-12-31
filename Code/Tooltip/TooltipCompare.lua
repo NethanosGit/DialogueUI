@@ -119,9 +119,9 @@ function TooltipCompare:IsPawnAvailable()
 end
 
 -- Journal: Gear Guide marks upgrades on your gear list (from level 55, for gear it knows) and draws the same
--- arrow. Where its list can judge an item its answer counts, otherwise Pawn's. Its globals: JournalGearGuide.Knows(link)
--- and JournalGearGuide.ShowsArrow(link, carried) (carried: the item is in your bags, so is it better than what you
--- wear?).
+-- arrow. With it installed its answer always counts, so a reward and the same item in your bags agree: where its list
+-- can't judge an item it asks Pawn itself, for the spec you play. Its globals: JournalGearGuide.Knows(link) and
+-- JournalGearGuide.ShowsArrow(link, carried) (carried: the item is in your bags, so is it better than what you wear?).
 local function GearGuide()
     local G = _G.JournalGearGuide;
     if type(G) == "table" and type(G.Knows) == "function" and type(G.ShowsArrow) == "function" then
@@ -131,7 +131,7 @@ end
 
 local gearGuideErrorReported = false;
 
--- Gear Guide's verdict, or nil when its list cannot judge the item. Its errors are caught so they cannot break the
+-- Gear Guide's verdict, or nil without it or while the item is not in the cache yet. Its errors are caught so they cannot break the
 -- reward window or the popup: reported once, and the item is left to Pawn.
 local function AskGearGuide(link, carried)
     local G = GearGuide();
@@ -139,7 +139,7 @@ local function AskGearGuide(link, carried)
         return nil
     end
     local ok, result = pcall(function()
-        if G.Knows(link) then
+        if G.Knows(link) or GetItemInfo(link) then
             return G.ShowsArrow(link, carried) and true or false
         end
     end);
@@ -183,21 +183,21 @@ end
 -- Returns isUpgrade, isReady (false while an item is not in the cache yet: ask again later).
 -- An empty slot counts as an upgrade, except the second slot of a one-hand weapon (its second slot only counts when
 -- it holds a weapon). Armor of another type than the equipped one (cloth over leather) is never an upgrade.
--- Without Pawn nothing is an upgrade. Journal: Gear Guide comes first, for the items its list can judge.
+-- Without Pawn nothing is an upgrade. All of this only without Journal: Gear Guide, which answers for itself.
 -- carried: the item is already in the bags (the reward just received).
 function TooltipCompare:IsUpgrade(link, carried)
     local verdict = AskGearGuide(link, carried);
     if verdict ~= nil then
         return verdict, true
     end
+    if not GetItemInfo(link) then
+        return false, false
+    end
     local slots, equipSlot = GetEquipSlots(link);
     if not slots or not self:IsPawnAvailable() then
         return false, true
     end
-    local _, _, _, level, _, class, subclass = GetItemInfo(link);
-    if not level then
-        return false, false
-    end
+    local _, _, _, _, _, class, subclass = GetItemInfo(link);
 
     local newValues = PawnValues(PawnGetItemData(link));
     local isOneHand = (equipSlot == "INVTYPE_WEAPON");
@@ -221,6 +221,33 @@ function TooltipCompare:IsUpgrade(link, carried)
         end
     end
     return false, true
+end
+
+-- Where a ring or trinket goes: an empty slot, else the one with the weaker item (its Pawn scores together, then its
+-- item level). nil for anything else: the game picks.
+function TooltipCompare:GetWeakerSlot(link)
+    local slots, equipSlot = GetEquipSlots(link);
+    if equipSlot ~= "INVTYPE_FINGER" and equipSlot ~= "INVTYPE_TRINKET" then
+        return nil
+    end
+    local weakest, lowScore, lowLevel;
+    for i = 1, #slots do
+        local equipped = GetInventoryItemLink("player", slots[i]);
+        if not equipped then
+            return slots[i]
+        end
+        local score = 0;
+        if self:IsPawnAvailable() then
+            for _, value in pairs(PawnValues(PawnGetItemDataForInventorySlot(slots[i], true))) do
+                score = score + value;
+            end
+        end
+        local level = select(4, GetItemInfo(equipped)) or 0;
+        if not weakest or score < lowScore or (score == lowScore and level < lowLevel) then
+            weakest, lowScore, lowLevel = slots[i], score, level;
+        end
+    end
+    return weakest
 end
 
 -- Item level difference against the replaced item, or nil when there is nothing to compare.
