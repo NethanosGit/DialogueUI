@@ -90,8 +90,9 @@ local function OnClick_Complete(button)
         button.owner:FlashRewardChoices();
         return
     end
+    addon.QuestRewards:Watch(choice);
     GetQuestReward(choice);
-    addon.CallbackRegistry:Trigger("TriggerQuestFinished");     -- the Valuable Reward Popup starts listening for loot
+    addon.CallbackRegistry:Trigger("TriggerQuestFinished");     -- the Loot UI starts listening for loot
 end
 
 ---------------------------------------------------------------------------

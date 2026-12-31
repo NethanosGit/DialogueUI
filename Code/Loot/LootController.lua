@@ -249,11 +249,27 @@ local function GetMessagePatterns()
     return MessagePatterns
 end
 
+-- A quest reward is told by QuestRewards.lua, on some servers by a chat message too: only the first of the two counts.
+-- source: "chat" or "bags".
+function EL:IsNewQuestItem(link, source)
+    local seen = self.questItems;
+    if not seen then
+        return true
+    end
+    local id = GetItemID(link);
+    if seen[id] and seen[id] ~= source then
+        seen[id] = nil;
+        return false
+    end
+    seen[id] = source;
+    return true
+end
+
 function EL:ProcessMessageItem(text)
     for _, pattern in ipairs(GetMessagePatterns()) do
         local link, count = match(text, pattern);
         if link then
-            if match(link, "item:%d+") then
+            if match(link, "item:%d+") and self:IsNewQuestItem(link, "chat") then
                 local data = BuildItemData(link, 0, nil, nil, tonumber(count) or 1);
                 data.looted = true;
                 LootUI.QueueDisplayLoot(data);
@@ -324,10 +340,12 @@ function EL:ListenQuestReward()
     questToken = questToken + 1;
     local token = questToken;
     self.questListening = true;
+    self.questItems = {};
     self:RefreshItemListening();
     After(LISTEN_AFTER_QUEST, function()
         if token == questToken then
             EL.questListening = nil;
+            EL.questItems = nil;
             EL:RefreshItemListening();
         end
     end);
@@ -336,6 +354,14 @@ end
 -- FooterButtons.lua: the player took the reward.
 CallbackRegistry:Register("TriggerQuestFinished", function()
     EL:ListenQuestReward();
+end);
+
+CallbackRegistry:Register("QuestRewardReceived", function(link, count)
+    if enabled and EL:IsNewQuestItem(link, "bags") then
+        local data = BuildItemData(link, 0, nil, nil, count);
+        data.looted = true;
+        LootUI.QueueDisplayLoot(data);
+    end
 end);
 
 ---------------------------------------------------------------------------
@@ -658,6 +684,7 @@ local function Apply()
         EL:UnregisterAllEvents();
         EL.dynamicRegistered = nil;
         EL.questListening = nil;
+        EL.questItems = nil;
         EL.playerMoney = nil;
         EL.currencySnapshot = nil;
         EL.lootOpened = nil;
