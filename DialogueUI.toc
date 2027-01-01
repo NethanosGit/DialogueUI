@@ -1,5 +1,5 @@
 ## Interface: 30300
-## Version: 1.12.1
+## Version: 1.12.3
 ## Title: Dialogue UI
 ## Notes: Quest Dialogue UI (WotLK 3.3.5a port)
 ## Author: Navardraz
@@ -19,6 +19,7 @@ Code\Utility\FontUtil.lua
 Code\Utility\TextureSlice.lua
 Code\Utility\MoneyUtil.lua
 Code\Utility\TransmogStatus.lua
+Code\Utility\QuestRewards.lua
 Code\Dialogue\QuestData.lua
 Code\GossipData\GossipDataProvider.lua
 Code\Tooltip\TooltipFrame.lua

@@ -1,14 +1,14 @@
 local _, addon = ...;
 
 -- Valuable Reward Popup. Port of retail's Widget_QuickSlot.lua (equipment only).
--- After a quest is turned in, the loot messages are watched for a few seconds. When one of the player's own new items
+-- When a reward of a quest that was turned in is in the bags (QuestRewards.lua) and
 -- is an upgrade according to Pawn or Journal: Gear Guide (TooltipCompare:IsUpgrade), a small popup offers to equip it.
 -- Differences from retail:
 --   * only equipment: no chests / cosmetics / mounts / pets / toys / decor. A chest needs a secure button to open;
 --   * equipping is a plain EquipItemByName (not protected), so it does not work in combat (the button is greyed out);
 --   * no "Press Key To Use Item" hotkey;
 --   * the auto close countdown is a ring of dots around the close button (no mask textures in 3.3.5a);
---   * a ring or trinket goes to the first slot the game picks, even when Pawn compared it to the second slot.
+--   * a ring or trinket replaces the weaker of the two you wear (TooltipCompare:GetWeakerSlot).
 local L = addon.L;
 local API = addon.API;
 local GetDBValue = addon.GetDBValue;
@@ -52,7 +52,6 @@ local DEFAULT_OFFSET_Y = 196;                   -- from the bottom of the screen
 local COUNTDOWN_IDLE = 4;                       -- the player does nothing
 local COUNTDOWN_EQUIPPED_AUTO = 2;              -- the item was equipped already (by the game)
 local COUNTDOWN_EQUIPPED_MANUAL = 1;            -- the item was equipped with the button
-local LOOT_LISTEN_WINDOW = 3;
 local RETRY_DELAY = 0.8;
 local SLIDE_TIME = 0.35;
 local SLIDE_DISTANCE = 32;
@@ -584,7 +583,12 @@ function QuickSlot.OnClick(f, button)
         end
     elseif button == "LeftButton" then
         if f.isEditMode or not f.enabled or f.done or not f.link or InCombatLockdown() then return end;
-        EquipItemByName(f.link);        -- bind-on-equip: the game asks for confirmation itself
+        local slot = TooltipCompare:GetWeakerSlot(f.link);
+        if slot then
+            EquipItemByName(f.link, slot);      -- bind-on-equip: the game asks for confirmation itself
+        else
+            EquipItemByName(f.link);
+        end
     end
 end
 
@@ -609,40 +613,7 @@ function QuickSlot.OnPopupEvent(f, event)
 end
 
 ---------------------------------------------------------------------------------------------------------------
--- Loot detection (only for a few seconds after a quest was turned in)
-
-local pendingLink;
-local listenTime;
-
-function QuickSlot:ListenLootEvent(state)
-    if state then
-        self:RegisterEvent("CHAT_MSG_LOOT");
-        listenTime = 0;
-        self:SetScript("OnUpdate", self.OnUpdate_Listen);
-    else
-        listenTime = nil;
-        pendingLink = nil;
-        self:SetScript("OnUpdate", nil);
-        self:UnregisterEvent("CHAT_MSG_LOOT");
-        self:UnregisterEvent("BAG_UPDATE");
-    end
-end
-
-function QuickSlot:OnUpdate_Listen(elapsed)
-    listenTime = listenTime + elapsed;
-    if listenTime >= LOOT_LISTEN_WINDOW then
-        self:ListenLootEvent(false);
-    end
-end
-
--- The loot message can come before the item is in the bag: wait for BAG_UPDATE (a second more than usual).
-function QuickSlot:WatchBag(link)
-    pendingLink = link;
-    self:RegisterEvent("BAG_UPDATE");
-    if listenTime then
-        listenTime = listenTime - 1;
-    end
-end
+-- Quest rewards (QuestRewards.lua tells when one is in the bags)
 
 function QuickSlot:EvaluateItem(link, isRetry)
     if self.inCutscene or not GetDBBool("QuickSlotQuestReward") then return end;
@@ -662,27 +633,11 @@ function QuickSlot:EvaluateItem(link, isRetry)
 
     if FindInBags(GetItemID(link)) then
         self:ShowEquipment(link);
-    else
-        self:WatchBag(link);
     end
 end
 
-function QuickSlot:OnEvent(event, ...)
-    if event == "CHAT_MSG_LOOT" then
-        local text, playerName = ...;
-        if not text or not addon.IsOwnLootMessage(text, playerName) then return end;
-        local link = match(text, "(|c%x+|Hitem:.-|h%[.-%]|h|r)");
-        if link then
-            self:EvaluateItem(link);
-        end
-    elseif event == "BAG_UPDATE" then
-        if pendingLink and FindInBags(GetItemID(pendingLink)) then
-            local link = pendingLink;
-            pendingLink = nil;
-            self:UnregisterEvent("BAG_UPDATE");
-            self:ShowEquipment(link);
-        end
-    elseif event == "CINEMATIC_START" or event == "PLAY_MOVIE" then
+function QuickSlot:OnEvent(event)
+    if event == "CINEMATIC_START" or event == "PLAY_MOVIE" then
         self.inCutscene = true;
         self:Clear();
     elseif event == "CINEMATIC_STOP" or event == "PLAYER_ENTERING_WORLD" then
@@ -695,16 +650,12 @@ QuickSlot:RegisterEvent("CINEMATIC_STOP");
 QuickSlot:RegisterEvent("PLAY_MOVIE");
 QuickSlot:RegisterEvent("PLAYER_ENTERING_WORLD");
 
--- FooterButtons.lua: the player took the reward.
-CallbackRegistry:Register("TriggerQuestFinished", function()
-    if GetDBBool("QuickSlotQuestReward") then
-        QuickSlot:ListenLootEvent(true);
-    end
+CallbackRegistry:Register("QuestRewardReceived", function(link)
+    QuickSlot:EvaluateItem(link);
 end);
 
 CallbackRegistry:Register("SettingChanged.QuickSlotQuestReward", function(state)
     if not state then
-        QuickSlot:ListenLootEvent(false);
         QuickSlot:Clear();
     end
 end);
