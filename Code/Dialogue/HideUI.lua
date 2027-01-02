@@ -34,6 +34,32 @@ local function OnChildHideCalled(frame)
     end
 end
 
+-- The client's state drivers call Show several times a second on frames with a "visibility" driver, such as DragonUI's
+-- four multi bars, which brought them back right after the fade. A hidden UIParent used to cover for that. Frames with
+-- such a driver are noted as they get it; protected ones count too, in case theirs was set before we loaded.
+-- Anything else shown during a conversation is meant to be seen.
+local hasVisibilityDriver = {};
+
+hooksecurefunc("RegisterStateDriver", function(frame, state)
+    if state == "visibility" then
+        hasVisibilityDriver[frame] = true;
+    end
+end);
+
+hooksecurefunc("UnregisterStateDriver", function(frame, state)
+    if state == "visibility" then
+        hasVisibilityDriver[frame] = nil;
+    end
+end);
+
+local function OnChildShowCalled(frame)
+    if heldSet[frame] and (hasVisibilityDriver[frame] or frame:IsProtected()) and not InCombatLockdown() then
+        hidingByUs = true;
+        frame:Hide();
+        hidingByUs = false;
+    end
+end
+
 local function HideChildren()
     heldFrames = {};
     local children = { UIParent:GetChildren() };
@@ -46,6 +72,7 @@ local function HideChildren()
             if not hookedHide[frame] then
                 hookedHide[frame] = true;
                 hooksecurefunc(frame, "Hide", OnChildHideCalled);
+                hooksecurefunc(frame, "Show", OnChildShowCalled);
             end
             hidingByUs = true;
             frame:Hide();
