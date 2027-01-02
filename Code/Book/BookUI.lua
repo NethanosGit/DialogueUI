@@ -1521,6 +1521,7 @@ function Book:GetFrame()
 end
 
 function Book:OnShow()
+    frame:Raise();      -- above other addons' DIALOG windows that are already open
     self:UpdateKeys();
     addon.CallbackRegistry:Trigger("BookShown");        -- HideUI.lua
 end

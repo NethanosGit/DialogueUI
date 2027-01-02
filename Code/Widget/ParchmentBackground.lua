@@ -507,10 +507,10 @@ local function CreateParchmentBackground(parent)
     self.metrics = M;
 
     local frame = CreateFrame("Frame", nil, parent or UIParent);
-    local _, _, _, questieEnabled = GetAddOnInfo("Questie-335");
-    if questieEnabled then
-        frame:SetFrameStrata("HIGH");
-    end
+    -- MEDIUM is the default strata, so other addons' windows (Questie's tracker for one) could draw over the parchment.
+    -- Not DIALOG: the game's popups are there and must stay on top. Toplevel also brings it forward on a click.
+    frame:SetFrameStrata("HIGH");
+    frame:SetToplevel(true);
     frame:SetWidth(M.width);
     frame:SetHeight(M.startH);
     frame:SetPoint("CENTER", parent or UIParent, "CENTER", 0, 0);
@@ -590,6 +590,7 @@ local function CreateParchmentBackground(parent)
 
     -- The Settings window moves to the other side while the parchment is up (Left / Right).
     frame:HookScript("OnShow", function()
+        frame:Raise();      -- above the HIGH windows that are already open
         CallbackRegistry:Trigger("ParchmentShown");
     end);
 

@@ -1,4 +1,4 @@
-local VERSION_TEXT = "1.12.3";
+local VERSION_TEXT = "1.12.4";
 
 
 local addonName, addon = ...;

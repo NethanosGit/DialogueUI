@@ -2199,6 +2199,7 @@ local function CreateSettingsFrame()
 
     -- Keys while the window is open: Esc and F1 close it.
     f:SetScript("OnShow", function()
+        f:Raise();      -- above the DIALOG windows that are already open, the readables included
         f.UpdateBackgroundScale();
         SettingsUI:MoveToBestPosition(true);
         SettingsUI:RefreshTab(f.tabID);         -- a setting may have changed by other means (/run)
